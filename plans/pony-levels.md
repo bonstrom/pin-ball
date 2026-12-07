@@ -330,32 +330,32 @@ Status: Complete
   `npm run build` OK.
 
 ## Phase 4: Pastel pony renderer
-Status: Not started
+Status: Complete
 
-- [ ] Replace the neon `COLOR` constant with a per-level theme from `LEVELS[level].palette`.
+- [x] Replace the neon `COLOR` constant with a per-level theme from `LEVELS[level].palette`.
       Rebuild the cached backdrop whenever the level changes (as well as on resize).
-- [ ] Backdrop: pastel gradient playfield in the pony's colours, soft clouds/sparkles/hearts,
+- [x] Backdrop: pastel gradient playfield in the pony's colours, soft clouds/sparkles/hearts,
       the pony's symbol as large faint centre art, themed wall colours, rounded friendly font
       (system stack, e.g. `"Trebuchet MS", "Comic Sans MS", "Segoe UI Rounded", system-ui`).
-- [ ] Draw the symbols in code as small reusable path functions: `butterfly`, `apple`,
+- [x] Draw the symbols in code as small reusable path functions: `butterfly`, `apple`,
       `balloon`, `diamond`, `bolt` (rainbow lightning), `star` (six-point/sparkle). Use them on
       bumper caps, targets, popups and particles.
-- [ ] Bumpers, slingshots, targets and rollovers styled from the layout's cosmetic hints and
+- [x] Bumpers, slingshots, targets and rollovers styled from the layout's cosmetic hints and
       palette. Keep the lit/flash animations.
-- [ ] Castle door: arched doorway with turrets in palette colours. Closed: wooden door with a
+- [x] Castle door: arched doorway with turrets in palette colours. Closed: wooden door with a
       heart lock. Open: doors swing (animated over ~0.6 s), with a glowing interior and
       sparkles drawn in. Final level: the glowing star target in place of the door once the
       target is reached, plus a hint beforehand ("Reach 60,000 to summon the star").
-- [ ] Ball: pearly white with a soft pastel shine. Bullet: magic sparkle in the accent colour
+- [x] Ball: pearly white with a soft pastel shine. Bullet: magic sparkle in the accent colour
       with a twinkling trail.
-- [ ] HUD: "Level N · Pony ×N", level-progress bar to the target (with a heart or symbol
+- [x] HUD: "Level N · Pony ×N", level-progress bar to the target (with a heart or symbol
       marker; flashes "DOOR OPEN!" when ready), total score, high score, balls left, charge
       meter re-styled.
-- [ ] Overlays: level transition (pony name, symbol, "×N points!"), paused, game over, ready
+- [x] Overlays: level transition (pony name, symbol, "×N points!"), paused, game over, ready
       hint, and the **victory** screen ("Congratulations!", total score, high score,
       "New high score!" if set, "Press Enter to play again").
-- [ ] Rename to Pony Pinball in `index.html` `<title>` and any in-game logo text.
-- [ ] Headless smoke test: render one frame per level, plus the transition, victory and game
+- [x] Rename to Pony Pinball in `index.html` `<title>` and any in-game logo text.
+- [x] Headless smoke test: render one frame per level, plus the transition, victory and game
       over states, into a mocked/stub 2D context (or an `OffscreenCanvas` polyfill, if one is
       already available) without throwing. If neither is practical, skip it and note that
       here.
@@ -370,7 +370,43 @@ Status: Not started
 - Commit: `Pastel pony renderer, castle door, HUD and overlays`.
 
 ### Phase Summary
-_(write when phase completes)_
+- New `src/symbols.ts`: `drawSymbol(ctx, kind, x, y, size, rotation)` for `butterfly | apple |
+  balloon | diamond | bolt | star | flower | heart | sparkle | cloud`, all original vector
+  shapes; plus `heartPath`, `starPath`, `sparklePath`.
+- New `src/theme.ts`: `themeFor(level)` derives the pastel theme from the pony palette
+  (backgrounds, wall colours cycling through the mane colours, so Rainbow Dash gets rainbow
+  walls; bumper/sling/target/paddle colours, `magic` glow, text). Also `mix()`, `rgba()`, and
+  `BUMPER_SYMBOL` (bumper style → symbol).
+- `src/render.ts` rewritten in the same structure. The cached backdrop is rebuilt whenever
+  `world.table` changes, and the theme is switched then too. The castle is drawn live: towers,
+  pennants, an arch, door leaves that swing open over 600 ms, and a heart lock (a star lock
+  on the final level). On the final level the star appears as a dashed outline with a
+  "Reach 60,000…" hint until it is summoned. Magic particles drift into the open door or star,
+  using the pull radius. Popups have a white outline.
+  - HUD: left = level · pony, symbol, total score; centre = door/star progress bar (mane
+    gradient, pulsing "DOOR OPEN — GO!"); right = BEST, balls, and the MAGIC (charge) meter.
+    The meter moved to the right because the castle roofs overlap the HUD centre bottom.
+  - Overlays are rounded white cards with a mane-gradient border: transition (next pony's
+    symbol, name, "Every point ×N!"), victory ("Congratulations!", total, "★ New high score!
+    ★" or best, Enter), game over (total, level reached, high score), paused, and the ready
+    hint.
+- `GameState.bestBefore` (the high score at game start) drives "New high score!".
+- `index.html`: title Pony Pinball, pastel page background.
+- Dev URL settings (DEV only, in `main.ts`): `?level=N`, `&score=N`, `&door=open`,
+  `&demo=won|over|transition|paused`. Note: `demo`/`score` bypass the rules (BEST may show 0;
+  the won demo shows no star), so they're for looking at screens only.
+- New `src/render.test.ts`: stub canvas/window/document/Path2D. It draws every level (door
+  closed + open), the transition, pause, game over, victory, aiming and bullets without
+  throwing.
+- Visual check: a cached Playwright headless Chromium exists at
+  `~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell`.
+  `--screenshot` with `--virtual-time-budget` only renders a few frames. For real-time
+  screenshots and key presses use a small DevTools-protocol driver (the scratchpad
+  `cdp.mjs`; not committed). With it I checked all six tables, the open door, the summoned
+  star, the transition, victory, game over and pause, and played a ball on Pinkie Pie (launch,
+  flips, scoring popups, pause) with **no console errors**.
+- Verification: `npx tsc --noEmit` clean; `npm test` → 8 files, 110 tests pass; `npm run
+  build` OK; `curl localhost:5199 | grep "Pony Pinball"` matches.
 
 ## Phase 5: Sounds, docs and tuning
 Status: Not started

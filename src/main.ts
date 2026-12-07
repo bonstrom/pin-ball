@@ -1,5 +1,5 @@
 import { HIGH_SCORE_KEY } from './config';
-import { togglePause } from './game-state';
+import { togglePause, win } from './game-state';
 import { Input } from './input';
 import { createRenderer, startLoop } from './render';
 import { play, unlockAudio } from './sound';
@@ -24,10 +24,21 @@ function saveHighScore(score: number): void {
 
 const world = new World(loadHighScore());
 
-// Dev only: `?level=N` (1-6) starts on that level.
+// Dev only, for testing and screenshots:
+//   ?level=N (1-6) starts on that level;  &score=N sets the score;  &door=open opens the door;
+//   &demo=won|over|transition|paused shows that screen.
 if (import.meta.env.DEV) {
-  const level = Number(new URLSearchParams(location.search).get('level'));
+  const params = new URLSearchParams(location.search);
+  const level = Number(params.get('level'));
   if (level >= 1) world.jumpToLevel(level - 1);
+  const score = Number(params.get('score'));
+  if (score > 0) world.game.score = world.game.levelScore = score;
+  if (params.get('door') === 'open') world.forceDoorOpen();
+  const demo = params.get('demo');
+  if (demo === 'won') win(world.game);
+  else if (demo === 'over') world.game.status = 'gameOver';
+  else if (demo === 'paused') togglePause(world.game);
+  else if (demo === 'transition') world.transition = { toLevel: Math.min(5, world.game.level + 1), untilMs: Infinity };
 }
 let savedHighScore = world.game.highScore;
 

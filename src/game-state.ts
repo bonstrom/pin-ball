@@ -10,6 +10,8 @@ export interface GameState {
   /** Total score over all levels. */
   score: number;
   highScore: number;
+  /** The high score when this game started, to tell whether it was beaten. */
+  bestBefore: number;
   /** Balls left, including the one in play. */
   ballsLeft: number;
   /** Index into LEVELS. */
@@ -26,6 +28,7 @@ export function createGameState(highScore = 0): GameState {
     resumeStatus: 'ready',
     score: 0,
     highScore,
+    bestBefore: highScore,
     ballsLeft: BALLS_PER_GAME,
     level: 0,
     levelScore: 0,
