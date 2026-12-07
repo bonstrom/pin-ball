@@ -1,6 +1,6 @@
 # Pony Pinball: Themed Levels with a Score Gate
 
-Turn Neon Pinball into a pony-themed pinball game with six levels, one per Mane 6 pony.
+Turn Neon Pinball into a pony-themed pinball game with six levels, one per pony.
 Each level has its own table layout, look and score multiplier. Reaching a level's score
 target opens a castle door at the top centre. Sending the ball through it loads the next
 level. On the last level a final target appears instead. Hitting it wins the game.
@@ -11,16 +11,16 @@ level. On the last level a final target appears instead. Hitting it wins the gam
 
 | # | Pony | Multiplier | Level target (multiplied points, tunable) | Theme ideas for the table |
 |---|---|---|---|---|
-| 1 | Fluttershy | ×1 | 5,000 | Open, gentle layout; butterflies; soft yellow/pink |
-| 2 | Applejack | ×2 | 12,000 | Apple-tree bumper cluster; apples; orange/green/red |
-| 3 | Pinkie Pie | ×3 | 21,000 | Balloon bumpers; party look; pink/blue/yellow |
-| 4 | Rarity | ×4 | 32,000 | Diamond drop targets; white/purple/blue |
-| 5 | Rainbow Dash | ×5 | 45,000 | Fast lanes and orbits; rainbow bolt; sky blue + rainbow |
-| 6 | Twilight Sparkle | ×6 | 60,000 (shows the final target) | Star targets; magic; lavender/purple/pink |
+| 1 | Buttercup | ×1 | 5,000 | Open, gentle layout; butterflies; soft yellow/pink |
+| 2 | Cider | ×2 | 12,000 | Apple-tree bumper cluster; apples; orange/green/red |
+| 3 | Confetti | ×3 | 21,000 | Balloon bumpers; party look; pink/blue/yellow |
+| 4 | Crystal | ×4 | 32,000 | Diamond drop targets; white/purple/blue |
+| 5 | Gale | ×5 | 45,000 | Fast lanes and orbits; rainbow bolt; sky blue + rainbow |
+| 6 | Nova | ×6 | 60,000 (shows the final target) | Star targets; magic; lavender/purple/pink |
 
 **Art and style**
 - Everything is drawn in code as **original** pony-inspired vector art: colours, coat and mane
-  gradients, and each pony's cutie-mark-style symbol (butterflies, apples, balloons, diamonds,
+  gradients, and each pony's own symbol (butterflies, apples, balloons, diamonds,
   rainbow bolt, star). Don't copy, download or trace official artwork. No image files.
 - The dark neon look is replaced by a **pastel, soft-glow** style: a light pastel table in the
   current pony's palette, soft glows, sparkles and hearts, rounded friendly fonts. Keep the
@@ -40,7 +40,7 @@ level. On the last level a final target appears instead. Hitting it wins the gam
 - Every scoring hit (ball or bullet) awards `POINTS[kind] × level`.
 - The game tracks **level points** (counted from 0 on each level; they open the door) and the
   **total score** (sum over all levels).
-- The HUD shows the pony name and level (e.g. "Level 3 · Pinkie Pie ×3"), level points against
+- The HUD shows the pony name and level (e.g. "Level 3 · Confetti ×3"), level points against
   the target as a progress bar, total score, high score, balls left and the charge meter.
 - High score = best total score, kept in `localStorage` (same key `pinball.highScore` is fine).
 - The charge meter fills from ball hits as before. Use the **multiplied** points so it fills
@@ -66,7 +66,7 @@ level. On the last level a final target appears instead. Hitting it wins the gam
 - The pull and the final star only work on a ball that has **touched a flipper since it was
   served** (`World.ballFlipped`), so a plunger launch can't fly in or win on its own.
 
-**Final level (Twilight, level 6)**
+**Final level (Nova, level 6)**
 - No door. When level points ≥ 60,000, a **final target** (star-shaped, glowing) appears at the
   door spot.
 - When the ball hits it (bullets don't count), the game stops with status `won`. A
@@ -75,7 +75,7 @@ level. On the last level a final target appears instead. Hitting it wins the gam
 
 **Balls and game over**
 - 3 balls for the whole game. Draining keeps you on the same level.
-- Game over shows the total score and high score. Enter restarts at level 1 (Fluttershy).
+- Game over shows the total score and high score. Enter restarts at level 1 (Buttercup).
 
 **Bullet**
 - Same mechanics as now (aim with Space + arrows, fire on release). Drawn as a magic sparkle in
@@ -273,7 +273,7 @@ Status: Complete
   - no pocket where a ball can come to rest (slanted tops, no flat ledges, gaps either
     ≥ 2.5× ball diameter or < ball diameter);
   - difficulty roughly rises with the level (e.g. narrower door approach, faster lanes on
-    Rainbow Dash).
+    Gale).
 - [x] Each layout records cosmetic hints the renderer will use (e.g. bumper style
       `'flower' | 'apple' | 'balloon' | 'gem' | 'cloud' | 'star'`).
 - [x] Headless tests in `src/layouts.test.ts`, looped over all six layouts:
@@ -294,25 +294,25 @@ Status: Complete
 - Commit: `Add six pony table layouts`.
 
 ### Phase Summary
-- `src/layouts.ts`: six layouts (`FLUTTERSHY`, `APPLEJACK`, `PINKIE_PIE`, `RARITY`,
-  `RAINBOW_DASH`, `TWILIGHT`) plus `CLASSIC` (unused, kept for reference). Helpers: `row()`
+- `src/layouts.ts`: six layouts (`BUTTERCUP`, `CIDER`, `CONFETTI`, `CRYSTAL`,
+  `GALE`, `NOVA`) plus `CLASSIC` (unused, kept for reference). Helpers: `row()`
   (slanted target bank), `mirrorRow()`, `lanes()` (rollover lanes with dividers), `bumper()`.
   Shared on every table: the classic slingshots and the left-wall deflector.
-  - Fluttershy: 3 big flower bumpers, a right bank of 3, top-left lanes.
-  - Applejack: a 3-bumper apple tree on the left + 1 right bumper; a left bank of 4 and a right
+  - Buttercup: 3 big flower bumpers, a right bank of 3, top-left lanes.
+  - Cider: a 3-bumper apple tree on the left + 1 right bumper; a left bank of 4 and a right
     bank of 3; 2 lanes right of the door.
-  - Pinkie Pie: 6 small balloon bumpers kept off the centre column; a right bank of 3.
-  - Rarity: 2 gem bumpers + 1 high on the right; banks left 4, right 4, upper-left 3; 1
+  - Confetti: 6 small balloon bumpers kept off the centre column; a right bank of 3.
+  - Crystal: 2 gem bumpers + 1 high on the right; banks left 4, right 4, upper-left 3; 1
     rollover lane on the right.
-  - Rainbow Dash: two rails forming a funnel towards the door, 3 cloud bumpers outside it,
+  - Gale: two rails forming a funnel towards the door, 3 cloud bumpers outside it,
     2 rollovers inside the funnel, a right bank of 3.
-  - Twilight: 3 star bumpers, banks left 4 and right 3, top-left lanes.
+  - Nova: 3 star bumpers, banks left 4 and right 3, top-left lanes.
 - `Layout.bumperStyle` (`flower | apple | balloon | gem | cloud | star`) → `Table.bumperStyle`,
   for the renderer.
 - **Door pull** (see design addendum): `LEVELS[i].pull = { radius, strength }`, applied once
   per frame in `World.applyDoorPull()` with a falloff (`strength × (0.5 + 0.5 × (1 − d/r))`),
-  only to a ball below the target and with `ballFlipped` set. Values: Fluttershy 380/1.0,
-  Applejack 270/0.7, Pinkie 250/0.6, Rarity 230/0.55, Rainbow Dash 160/0.4, Twilight 170/0.45.
+  only to a ball below the target and with `ballFlipped` set. Values: Buttercup 380/1.0,
+  Cider 270/0.7, Confetti 250/0.6, Crystal 230/0.55, Gale 160/0.4, Nova 170/0.45.
   Measured door hits out of 182 scripted flipper shots: **36 / 26 / 16 / 12 / 12 / 12**.
 - The final star moved to y 88: at y 62 it sat in the plunger orbit path. It only counts for a
   ball with `ballFlipped`; otherwise the ball just bounces off.
@@ -375,7 +375,7 @@ Status: Complete
   balloon | diamond | bolt | star | flower | heart | sparkle | cloud`, all original vector
   shapes; plus `heartPath`, `starPath`, `sparklePath`.
 - New `src/theme.ts`: `themeFor(level)` derives the pastel theme from the pony palette
-  (backgrounds, wall colours cycling through the mane colours, so Rainbow Dash gets rainbow
+  (backgrounds, wall colours cycling through the mane colours, so Gale gets rainbow
   walls; bumper/sling/target/paddle colours, `magic` glow, text). Also `mix()`, `rgba()`, and
   `BUMPER_SYMBOL` (bumper style → symbol).
 - `src/render.ts` rewritten in the same structure. The cached backdrop is rebuilt whenever
@@ -404,7 +404,7 @@ Status: Complete
   `--screenshot` with `--virtual-time-budget` only renders a few frames. For real-time
   screenshots and key presses use a small DevTools-protocol driver (the scratchpad
   `cdp.mjs`; not committed). With it I checked all six tables, the open door, the summoned
-  star, the transition, victory, game over and pause, and played a ball on Pinkie Pie (launch,
+  star, the transition, victory, game over and pause, and played a ball on Confetti (launch,
   flips, scoring popups, pause) with **no console errors**.
 - Verification: `npx tsc --noEmit` clean; `npm test` → 8 files, 110 tests pass; `npm run
   build` OK; `curl localhost:5199 | grep "Pony Pinball"` matches.
@@ -446,12 +446,12 @@ Playtest (2026-12-07): "It plays nicely." The requested changes (freeze while ai
 
   | Level | pts/min | min to target | s to get through open door | drains/min |
   |---|---|---|---|---|
-  | Fluttershy | 19,740 | 0.3 | 16 | 3.5 |
-  | Applejack | 25,560 | 0.5 | 25 | 3.8 |
-  | Pinkie Pie | 33,600 | 0.6 | 20 | 3.8 |
-  | Rarity | 31,910 | 1.0 | 29 | 4.7 |
-  | Rainbow Dash | 46,010 | 1.0 | 36 | 4.3 |
-  | Twilight | 47,470 | 1.3 | 56 | 3.8 |
+  | Buttercup | 19,740 | 0.3 | 16 | 3.5 |
+  | Cider | 25,560 | 0.5 | 25 | 3.8 |
+  | Confetti | 33,600 | 0.6 | 20 | 3.8 |
+  | Crystal | 31,910 | 1.0 | 29 | 4.7 |
+  | Gale | 46,010 | 1.0 | 36 | 4.3 |
+  | Nova | 47,470 | 1.3 | 56 | 3.8 |
 
   **Targets left unchanged (5k/12k/21k/32k/45k/60k).** The plan's "2–5 minutes per level"
   conflicts with the agreed 3 balls for the whole game: a full run is already ~7–8 minutes of
@@ -525,12 +525,12 @@ one shot and start with none; give the visuals some depth. Clarified with the us
 - User reviewed it: "Looks great."
 - Verification: `npx tsc --noEmit` clean; `npm test` → 127 passed + 1 skipped (new: freeze
   while aiming, one shot at a time and no charging in flight, empty meter on level change);
-  `npm run build` OK. Screenshots of Fluttershy, Rarity aiming/fired and Rainbow Dash aiming
+  `npm run build` OK. Screenshots of Buttercup, Crystal aiming/fired and Gale aiming
   checked by eye; no console exceptions.
 
 ## Final Recap
 Neon Pinball became **Pony Pinball** on branch `pony-theme` (7 commits on top of `d5748fb`):
-- **Levels** (`src/levels.ts`): six Mane 6 levels (Fluttershy → Twilight Sparkle) with ×1–×6
+- **Levels** (`src/levels.ts`): six pony levels (Buttercup → Nova) with ×1–×6
   multipliers, rising targets (5k/12k/21k/32k/45k/60k), palettes, symbols and a per-level door
   pull. `GameState` tracks level, level points, total score, door state and a `won` status.
 - **Tables** (`src/table.ts`, `src/layouts.ts`): a shared frame (dome with a door gap,

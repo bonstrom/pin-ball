@@ -34,7 +34,7 @@ export interface Level {
 
 export const LEVELS: readonly Level[] = [
   {
-    pony: 'Fluttershy',
+    pony: 'Buttercup',
     multiplier: 1,
     target: 5000,
     palette: { coat: '#fff3a8', mane: ['#ffb8d9', '#f79ac8'], accent: '#ff8fc4', light: '#fffbe8', dark: '#8a5a72' },
@@ -43,7 +43,7 @@ export const LEVELS: readonly Level[] = [
     pull: { radius: 380, strength: 1 },
   },
   {
-    pony: 'Applejack',
+    pony: 'Cider',
     multiplier: 2,
     target: 12000,
     palette: { coat: '#ffbe6b', mane: ['#ffe9a0', '#f7d27a'], accent: '#e8434c', light: '#fff3e2', dark: '#7a4a24' },
@@ -52,7 +52,7 @@ export const LEVELS: readonly Level[] = [
     pull: { radius: 270, strength: 0.7 },
   },
   {
-    pony: 'Pinkie Pie',
+    pony: 'Confetti',
     multiplier: 3,
     target: 21000,
     palette: { coat: '#ffb3dc', mane: ['#ff5fae', '#e0408f'], accent: '#4fc3f7', light: '#fff0f8', dark: '#8a2f63' },
@@ -61,7 +61,7 @@ export const LEVELS: readonly Level[] = [
     pull: { radius: 250, strength: 0.6 },
   },
   {
-    pony: 'Rarity',
+    pony: 'Crystal',
     multiplier: 4,
     target: 32000,
     palette: { coat: '#f7f7fb', mane: ['#7a5fc9', '#5b44a8'], accent: '#5ec8f2', light: '#f6f3ff', dark: '#46367f' },
@@ -70,7 +70,7 @@ export const LEVELS: readonly Level[] = [
     pull: { radius: 230, strength: 0.55 },
   },
   {
-    pony: 'Rainbow Dash',
+    pony: 'Gale',
     multiplier: 5,
     target: 45000,
     palette: {
@@ -85,7 +85,7 @@ export const LEVELS: readonly Level[] = [
     pull: { radius: 160, strength: 0.4 },
   },
   {
-    pony: 'Twilight Sparkle',
+    pony: 'Nova',
     multiplier: 6,
     target: 60000,
     palette: { coat: '#cfa6e8', mane: ['#2b3a8c', '#6b3fa0', '#ed4a9b'], accent: '#ed4a9b', light: '#f7f0ff', dark: '#3b2466' },

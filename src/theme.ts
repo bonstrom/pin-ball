@@ -25,7 +25,7 @@ export const rgba = (color: string, alpha: number) => {
 export interface Theme {
   bgTop: string;
   bgBottom: string;
-  /** Wall colours; consecutive wall chains cycle through them (Rainbow Dash gets rainbow walls). */
+  /** Wall colours; consecutive wall chains cycle through them (Gale gets rainbow walls). */
   walls: string[];
   outline: string;
   bumper: string;

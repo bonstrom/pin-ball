@@ -12,16 +12,21 @@ import { TABLE } from './config';
 import { LEVELS } from './levels';
 import { mirror, pt, type Layout, type Line, type Point, type TargetSpec } from './table';
 
-const { left } = TABLE;
+const { left, laneWallX } = TABLE;
 
 /** The classic slingshots above the flippers, shared by every table. */
 const LEFT_SLING: [Point, Point, Point] = [pt(114, 655), pt(114, 727), pt(160, 752)];
 const SLINGSHOTS: [Point, Point, Point][] = [LEFT_SLING, LEFT_SLING.map(mirror) as [Point, Point, Point]];
 
-/** Throws a ball orbiting down the left wall back into play, not into the outlane. */
-const LEFT_DEFLECTOR: Line[] = [
+/**
+ * Throw a ball running down a side wall back into play, not into the outlane: one on the left
+ * wall, one on the plunger-lane wall just below the gate.
+ */
+const DEFLECTORS: Line[] = [
   { a: pt(left, 285), b: pt(58, 332), width: 8 },
   { a: pt(58, 332), b: pt(left, 352), width: 8 },
+  { a: pt(laneWallX, 285), b: pt(laneWallX - 38, 332), width: 8 },
+  { a: pt(laneWallX - 38, 332), b: pt(laneWallX, 352), width: 8 },
 ];
 
 const TARGET = { w: 36, h: 10 };
@@ -58,39 +63,39 @@ export const CLASSIC: Layout = (() => {
     slingshots: SLINGSHOTS,
     targetBanks: [CLASSIC_BANK],
     rollovers: top.rollovers,
-    walls: [...LEFT_DEFLECTOR, ...top.walls],
+    walls: [...DEFLECTORS, ...top.walls],
     bumperStyle: 'flower',
   };
 })();
 
-/** Fluttershy: open and gentle. Few, big, well-spaced flower bumpers and a wide-open way to the door. */
-const FLUTTERSHY: Layout = (() => {
+/** Buttercup: open and gentle. Few, big, well-spaced flower bumpers and a wide-open way to the door. */
+const BUTTERCUP: Layout = (() => {
   const top = lanes([140, 187, 234], 125, 170);
   return {
     bumpers: [bumper(170, 300, 32), bumper(390, 300, 32), bumper(280, 420, 30)],
     slingshots: SLINGSHOTS,
     targetBanks: [mirrorRow(row(72, 470, 42, 16, 3))],
     rollovers: top.rollovers,
-    walls: [...LEFT_DEFLECTOR, ...top.walls],
+    walls: [...DEFLECTORS, ...top.walls],
     bumperStyle: 'flower',
   };
 })();
 
-/** Applejack: an apple tree of bumpers on the left, a bank of apples on each side. */
-const APPLEJACK: Layout = (() => {
+/** Cider: an apple tree of bumpers on the left, a bank of apples on each side. */
+const CIDER: Layout = (() => {
   const top = lanes([300, 348], 125, 170);
   return {
     bumpers: [bumper(135, 245, 26), bumper(205, 205, 26), bumper(215, 290, 26), bumper(395, 300, 28)],
     slingshots: SLINGSHOTS,
     targetBanks: [CLASSIC_BANK, mirrorRow(row(72, 440, 42, 16, 3))],
     rollovers: top.rollovers,
-    walls: [...LEFT_DEFLECTOR, ...top.walls],
+    walls: [...DEFLECTORS, ...top.walls],
     bumperStyle: 'apple',
   };
 })();
 
-/** Pinkie Pie: a party of small balloon bumpers bouncing the ball around. */
-const PINKIE_PIE: Layout = (() => {
+/** Confetti: a party of small balloon bumpers bouncing the ball around. */
+const CONFETTI: Layout = (() => {
   const top = lanes([205, 252], 135, 180);
   return {
     bumpers: [
@@ -104,50 +109,50 @@ const PINKIE_PIE: Layout = (() => {
     slingshots: SLINGSHOTS,
     targetBanks: [mirrorRow(row(72, 480, 42, 16, 3))],
     rollovers: top.rollovers,
-    walls: [...LEFT_DEFLECTOR, ...top.walls],
+    walls: [...DEFLECTORS, ...top.walls],
     bumperStyle: 'balloon',
   };
 })();
 
-/** Rarity: gems everywhere. Two side banks and a top bank of diamonds, three gem bumpers. */
-const RARITY: Layout = {
+/** Crystal: gems everywhere. Two side banks and a top bank of diamonds, three gem bumpers. */
+const CRYSTAL: Layout = {
   bumpers: [bumper(170, 300, 25), bumper(390, 290, 25), bumper(445, 190, 20)],
   slingshots: SLINGSHOTS,
   targetBanks: [CLASSIC_BANK, mirrorRow(CLASSIC_BANK), row(80, 200, 40, 20, 3)],
   rollovers: [pt(420, 175)],
-  walls: [...LEFT_DEFLECTOR, { a: pt(400, 150), b: pt(400, 200), width: 8 }, { a: pt(440, 150), b: pt(440, 200), width: 8 }],
+  walls: [...DEFLECTORS, { a: pt(400, 150), b: pt(400, 200), width: 8 }, { a: pt(440, 150), b: pt(440, 200), width: 8 }],
   bumperStyle: 'gem',
 };
 
 /**
- * Rainbow Dash: speed. A narrowing funnel of rails points straight at the door; the bumpers sit
+ * Gale: speed. A narrowing funnel of rails points straight at the door; the bumpers sit
  * outside it, so getting in takes a well-aimed shot.
  */
-const RAINBOW_DASH: Layout = (() => {
+const GALE: Layout = (() => {
   const rail = (x1: number, y1: number, x2: number, y2: number): Line => ({ a: pt(x1, y1), b: pt(x2, y2), width: 8 });
   return {
     bumpers: [bumper(115, 230, 24), bumper(150, 400, 22), bumper(445, 360, 22)],
     slingshots: SLINGSHOTS,
     targetBanks: [mirrorRow(row(110, 520, 40, 14, 3))],
     rollovers: [pt(300, 300), pt(300, 200)],
-    walls: [...LEFT_DEFLECTOR, rail(215, 420, 255, 170), rail(390, 420, 345, 170)],
+    walls: [...DEFLECTORS, rail(215, 420, 255, 170), rail(390, 420, 345, 170)],
     bumperStyle: 'cloud',
   };
 })();
 
-/** Twilight Sparkle: a balanced, demanding table; the star target appears under the door. */
-const TWILIGHT: Layout = (() => {
+/** Nova: a balanced, demanding table; the star target appears under the door. */
+const NOVA: Layout = (() => {
   const top = lanes([160, 205], 150, 195);
   return {
     bumpers: [bumper(195, 280, 26), bumper(375, 260, 26), bumper(285, 360, 26)],
     slingshots: SLINGSHOTS,
     targetBanks: [CLASSIC_BANK, mirrorRow(row(72, 440, 42, 16, 3))],
     rollovers: top.rollovers,
-    walls: [...LEFT_DEFLECTOR, ...top.walls],
+    walls: [...DEFLECTORS, ...top.walls],
     bumperStyle: 'star',
   };
 })();
 
-export const LAYOUTS: readonly Layout[] = [FLUTTERSHY, APPLEJACK, PINKIE_PIE, RARITY, RAINBOW_DASH, TWILIGHT];
+export const LAYOUTS: readonly Layout[] = [BUTTERCUP, CIDER, CONFETTI, CRYSTAL, GALE, NOVA];
 
 if (LAYOUTS.length !== LEVELS.length) throw new Error('One layout per level');

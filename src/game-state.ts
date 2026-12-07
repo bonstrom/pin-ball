@@ -58,10 +58,14 @@ export function addScore(state: GameState, basePoints: number): ScoreResult {
   return { points, doorOpened };
 }
 
-/** Moves on to the next level with the ball back on the plunger. Does nothing on the final level. */
+/**
+ * Moves on to the next level with the ball back on the plunger, and awards an extra ball.
+ * Does nothing on the final level.
+ */
 export function advanceLevel(state: GameState): boolean {
   if (isOver(state) || state.level >= FINAL_LEVEL) return false;
   state.level += 1;
+  state.ballsLeft += 1;
   state.levelScore = 0;
   state.doorOpen = false;
   state.status = 'ready';
@@ -83,6 +87,11 @@ export function drain(state: GameState): void {
   if (state.status !== 'playing' && state.status !== 'ready') return;
   state.ballsLeft -= 1;
   state.status = state.ballsLeft > 0 ? 'ready' : 'gameOver';
+}
+
+/** The ball saver caught a drain: the same ball goes back on the plunger and no ball is lost. */
+export function saveBall(state: GameState): void {
+  if (state.status === 'playing') state.status = 'ready';
 }
 
 export function togglePause(state: GameState): void {

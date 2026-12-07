@@ -132,7 +132,7 @@ export function createTable(layout: Layout): Table {
   ];
 
   // Ends 4px above the pivot so its surface is flush with the thicker flipper (no ledge to rest on).
-  const guide = [pt(70, 665), pt(70, 749), pt(159, 795.5)];
+  const guide = [pt(56, 665), pt(56, 741.7), pt(159, 795.5)];
   const walls: Line[] = [
     ...outer,
     // Plunger lane wall.

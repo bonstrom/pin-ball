@@ -37,6 +37,7 @@ export const SOUNDS: Record<GameEvent, Note[]> = {
   rollover: [note(C7, 0, 0.06, 'sine', 0.7), note(E7, 0.04, 0.1, 'sine', 0.6)],
   paddle: [note(240, 0, 0.045, 'sine', 0.6, 190)],
   drain: [note(G5, 0, 0.18, 'triangle', 0.9, 740), note(E5, 0.18, 0.18, 'triangle', 0.9, 620), note(C5, 0.36, 0.45, 'triangle', 0.9, 400)],
+  ballSaved: arpeggio([E5, G5, C6, E6], 0.07, 0.14, 'triangle', 0.9),
   fire: [note(800, 0, 0.25, 'sine', 0.8, 2400), note(E7, 0.12, 0.08, 'sine', 0.5), note(C7, 0.18, 0.1, 'sine', 0.5)],
   launch: [note(300, 0, 0.2, 'triangle', 0.8, 900)],
   doorOpen: [...arpeggio([C5, E5, G5, C6, E6, G6, C7], 0.06, 0.2, 'triangle'), note(C7, 0.42, 0.5, 'sine', 0.6)],

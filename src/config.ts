@@ -82,6 +82,11 @@ export const BULLET = {
 } as const;
 
 export const BALLS_PER_GAME = 3;
+/**
+ * Ball saver: a ball that drains within this long of its plunger launch is served again for free
+ * (once per ball). About 1.5 s of it goes on the trip up the lane.
+ */
+export const BALL_SAVE_MS = 10000;
 export const HIGH_SCORE_KEY = 'pinball.highScore';
 
 /** On-screen touch controls (table coordinates; y = 0 is the top of the table, below the HUD). */

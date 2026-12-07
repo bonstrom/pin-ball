@@ -6,14 +6,14 @@ import { FINAL_LEVEL, LEVELS } from './levels';
 import { award, createTargetBank, hitTarget } from './scoring';
 
 describe('levels', () => {
-  it('has the Mane 6 in order with rising multipliers and targets', () => {
+  it('has the six ponies in order with rising multipliers and targets', () => {
     expect(LEVELS.map((l) => l.pony)).toEqual([
-      'Fluttershy',
-      'Applejack',
-      'Pinkie Pie',
-      'Rarity',
-      'Rainbow Dash',
-      'Twilight Sparkle',
+      'Buttercup',
+      'Cider',
+      'Confetti',
+      'Crystal',
+      'Gale',
+      'Nova',
     ]);
     LEVELS.forEach((l, i) => {
       expect(l.multiplier).toBe(i + 1);
@@ -41,7 +41,7 @@ describe('levels', () => {
     expect(s.doorOpen).toBe(true);
   });
 
-  it('advanceLevel resets level points and the door but keeps total, balls and high score', () => {
+  it('advanceLevel resets level points and the door, keeps total and high score, and adds a ball', () => {
     const s = createGameState();
     launch(s);
     drain(s);
@@ -55,7 +55,7 @@ describe('levels', () => {
       status: 'ready',
       score: LEVELS[0]!.target,
       highScore: LEVELS[0]!.target,
-      ballsLeft: BALLS_PER_GAME - 1,
+      ballsLeft: BALLS_PER_GAME,
     });
     // Level 2 doubles, so the same base points count twice towards the new target.
     addScore(s, 10);

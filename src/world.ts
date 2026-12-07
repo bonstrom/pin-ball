@@ -2,9 +2,9 @@
 import Matter from 'matter-js';
 import { aimVelocity, createAim, pressSpace, releaseSpace, rotateAim, type Aim } from './aim';
 import { consume, createCharge, isFull, type Charge } from './charge';
-import { BULLET, CHARGE_THRESHOLD, KICK, PHYSICS, PLUNGER, TABLE } from './config';
+import { BALL_SAVE_MS, BULLET, CHARGE_THRESHOLD, KICK, PHYSICS, PLUNGER, TABLE } from './config';
 import { createFlipper, updateFlipper, type Flipper } from './flippers';
-import { advanceLevel, createGameState, drain, launch, restart, win, type GameState, type ScoreResult } from './game-state';
+import { advanceLevel, createGameState, drain, launch, restart, saveBall, win, type GameState, type ScoreResult } from './game-state';
 import { LAYOUTS } from './layouts';
 import { FINAL_LEVEL, LEVELS } from './levels';
 import { award, createTargetBank, hitTarget, resetBank, type Source, type TargetBank } from './scoring';
@@ -32,6 +32,7 @@ export type GameEvent =
   | 'rollover'
   | 'paddle'
   | 'drain'
+  | 'ballSaved'
   | 'fire'
   | 'launch'
   | 'doorOpen'
@@ -91,6 +92,12 @@ export class World {
    * and does the final star count, so a plunger launch can't win on its own.
    */
   ballFlipped = false;
+  /** The ball saver is on until this time (see `time`); 0 when off. Set by a plunger launch. */
+  ballSaveUntil = 0;
+  /** How many drains the ball saver has caught; the renderer watches it to celebrate a save. */
+  ballSaves = 0;
+  /** The current ball has already been saved once, so it gets no second saver. */
+  private ballSaveUsed = false;
 
   constructor(highScore = 0) {
     this.game = createGameState(highScore);
@@ -115,6 +122,11 @@ export class World {
   /** A shot is ready: the meter is full and no sparkle is on the table. */
   get canFire(): boolean {
     return isFull(this.charge) && this.bullets.length === 0;
+  }
+
+  /** A drain right now would be caught by the ball saver. */
+  get ballSaveActive(): boolean {
+    return this.time < this.ballSaveUntil;
   }
 
   /** The ball can pass the door (never true on the final level). */
@@ -240,12 +252,16 @@ export class World {
       const speed = PLUNGER.minSpeed + this.plungerPower * (PLUNGER.maxSpeed - PLUNGER.minSpeed);
       Body.setVelocity(this.ball, { x: 0, y: -speed });
       launch(this.game);
+      if (!this.ballSaveUsed) this.ballSaveUntil = this.time + BALL_SAVE_MS;
       this.events.push('launch');
     }
     this.plungerPower = 0;
   }
 
-  private spawnBall(): void {
+  /** Puts a ball on the plunger. `saved` re-serves the same ball after the ball saver caught it. */
+  private spawnBall(saved = false): void {
+    this.ballSaveUntil = 0;
+    this.ballSaveUsed = saved;
     if (this.ball) Composite.remove(this.engine.world, this.ball);
     this.ball = Bodies.circle(TABLE.laneCenterX, PLUNGER.restY - PHYSICS.ballRadius - 1, PHYSICS.ballRadius, {
       label: 'ball',
@@ -316,6 +332,13 @@ export class World {
   }
 
   private loseBall(): void {
+    if (this.ballSaveActive && this.game.status === 'playing') {
+      saveBall(this.game);
+      this.ballSaves += 1;
+      this.events.push('ballSaved');
+      this.spawnBall(true);
+      return;
+    }
     drain(this.game);
     this.events.push('drain');
     if (this.game.status === 'gameOver') {

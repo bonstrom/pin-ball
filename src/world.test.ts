@@ -1,7 +1,7 @@
 /** Headless physics checks of the whole simulation. */
 import Matter from 'matter-js';
 import { describe, expect, it } from 'vitest';
-import { BULLET, CHARGE_THRESHOLD, TABLE } from './config';
+import { BALL_SAVE_MS, BULLET, CHARGE_THRESHOLD, TABLE } from './config';
 import { togglePause } from './game-state';
 import { FINAL_LEVEL, LEVELS } from './levels';
 import { DOOR } from './table';
@@ -248,7 +248,55 @@ describe('world', () => {
       launchBall(world, pull);
       run(world, 60 * 3);
       expect(world.game.ballsLeft, `pull ${pull}`).toBe(3);
+      expect(world.ballSaves, `pull ${pull}`).toBe(0);
     }
+  });
+
+  describe('ball saver', () => {
+    const drainNow = (world: World) => {
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+    };
+
+    it('a ball that drains soon after its launch is served again without losing a ball', () => {
+      const world = new World();
+      launchBall(world, 60);
+      run(world, 120);
+      expect(world.ballSaveActive).toBe(true);
+      const events: GameEvent[] = [];
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30, {}, () => events.push(...world.takeEvents()));
+      expect(events).toContain('ballSaved');
+      expect(events).not.toContain('drain');
+      expect(world.game).toMatchObject({ status: 'ready', ballsLeft: 3 });
+      expect(world.ballSaves).toBe(1);
+      expect(world.ballOnPlunger).toBe(true);
+    });
+
+    it('saves a ball only once; the next ball gets a new saver', () => {
+      const world = new World();
+      launchBall(world, 60);
+      run(world, 120);
+      drainNow(world);
+      expect(world.game.ballsLeft).toBe(3);
+      launchBall(world, 60);
+      run(world, 120);
+      expect(world.ballSaveActive).toBe(false);
+      drainNow(world);
+      expect(world.game.ballsLeft).toBe(2);
+      launchBall(world, 60);
+      expect(world.ballSaveActive).toBe(true);
+    });
+
+    it('runs out', () => {
+      const world = new World();
+      launchBall(world, 60);
+      run(world, Math.ceil(BALL_SAVE_MS / (1000 / 60)) + 1, { left: true, right: true });
+      expect(world.ballSaveActive).toBe(false);
+      world.game.status = 'playing';
+      drainNow(world);
+      expect(world.ballSaves).toBe(0);
+    });
   });
 
   it('the slingshots do not ping-pong the ball between each other', () => {
@@ -305,7 +353,7 @@ describe('world', () => {
       run(world, Math.ceil(TRANSITION_MS / (1000 / 60)) + 1);
       expect(world.transition).toBeNull();
       expect(world.table).not.toBe(table);
-      expect(world.game).toMatchObject({ level: 1, levelScore: 0, doorOpen: false, status: 'ready', score, ballsLeft: 3 });
+      expect(world.game).toMatchObject({ level: 1, levelScore: 0, doorOpen: false, status: 'ready', score, ballsLeft: 4 });
       expect(world.ballOnPlunger).toBe(true);
       expect(world.doorPassable).toBe(false);
     });

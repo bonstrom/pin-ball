@@ -40,19 +40,21 @@ start a new game.
 
 | Level | Pony             | Points | Target to open the door |
 | ----- | ---------------- | ------ | ----------------------- |
-| 1     | Fluttershy       | ×1     | 5,000                   |
-| 2     | Applejack        | ×2     | 12,000                  |
-| 3     | Pinkie Pie       | ×3     | 21,000                  |
-| 4     | Rarity           | ×4     | 32,000                  |
-| 5     | Rainbow Dash     | ×5     | 45,000                  |
-| 6     | Twilight Sparkle | ×6     | 60,000 (summons the star) |
+| 1     | Buttercup        | ×1     | 5,000                   |
+| 2     | Cider            | ×2     | 12,000                  |
+| 3     | Confetti         | ×3     | 21,000                  |
+| 4     | Crystal          | ×4     | 32,000                  |
+| 5     | Gale             | ×5     | 45,000                  |
+| 6     | Nova             | ×6     | 60,000 (summons the star) |
 
 Each pony has her own table layout, colours and symbol.
 
 ## Rules
 
-- **3 balls for the whole game.** Losing a ball keeps you on the same level. Game over sends
-  you back to level 1.
+- **3 balls to start, +1 ball for every door you go through.** Losing a ball keeps you on the
+  same level. Game over sends you back to level 1.
+- **Ball saver:** a ball that drains within 10 seconds of its launch is served again for free,
+  once per ball. "BALL SAVER" shows between the flippers while it is on.
 - Base points: bumper 100, slingshot 10, drop target 250, whole bank 1000, rollover 50. Each is
   multiplied by the level number.
 - The HUD shows **level points** (the bar to the door, counted from 0 on each level) and your
@@ -61,7 +63,7 @@ Each pony has her own table layout, colours and symbol.
 - **Castle door:** when level points reach the target, the door at the top opens and stays
   open. Send the ball through it to go to the next level. While open, it gently draws in a
   ball that has touched a flipper; the pull gets weaker on later levels.
-- **Final star:** on Twilight's level, reaching the target summons a star under the castle.
+- **Final star:** on Nova's level, reaching the target summons a star under the castle.
   Hit it with the ball (after it has touched a flipper) to win the game.
 - **Magic shot:** points scored by the ball fill the magic meter (full at 1000). A full meter
   gives one shot. Hold Space and **the game pauses** while you turn the aim with ← / →, then

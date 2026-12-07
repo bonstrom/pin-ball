@@ -3,7 +3,7 @@ import { play, SOUNDS, unlockAudio } from './sound';
 import type { GameEvent } from './world';
 
 const EVENTS: GameEvent[] = [
-  'bumper', 'slingshot', 'target', 'bank', 'rollover', 'paddle', 'drain', 'fire', 'launch', 'doorOpen', 'levelUp', 'victory',
+  'bumper', 'slingshot', 'target', 'bank', 'rollover', 'paddle', 'drain', 'ballSaved', 'fire', 'launch', 'doorOpen', 'levelUp', 'victory',
 ];
 
 describe('sounds', () => {

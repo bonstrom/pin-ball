@@ -393,6 +393,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
   /** performance.now() when the door (or star) opened on this table; null while closed. */
   let doorOpenedAt: number | null = null;
   let wasWon = false;
+  let seenBallSaves = 0;
 
   const buildHittables = (world: World) => {
     const map = new Map<string, Hittable>();
@@ -486,6 +487,13 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
       const at = world.finalTarget?.position ?? { x: DOOR.x, y: DOOR.y + 20 };
       burst(at.x, at.y, theme.magic, 40, 0.35);
       popup(TABLE.centerX, 200, LEVELS[world.game.level]!.final ? 'THE STAR APPEARS!' : 'THE DOOR IS OPEN!', theme.text, 26, 2200);
+    }
+    if (world.ballSaves !== seenBallSaves) {
+      if (world.ballSaves > seenBallSaves) {
+        burst(BULLET.spawnX, BULLET.spawnY, theme.magic, 30, 0.3);
+        popup(TABLE.centerX, 560, 'BALL SAVED!', theme.text, 26, 2000);
+      }
+      seenBallSaves = world.ballSaves;
     }
     const won = world.game.status === 'won';
     if (won && !wasWon) {
@@ -1008,6 +1016,17 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     if (label) text(label, x, aiming ? y + 30 : y - 30, 12, 'center', '900', 4);
   };
 
+  /** While the ball saver is on, a label glows in the drain between the flippers; it blinks as it runs out. */
+  const drawBallSaver = (world: World, now: number) => {
+    if (!world.ballSaveActive || world.game.status !== 'playing' || world.aim.active || world.transition) return;
+    const left = world.ballSaveUntil - world.time;
+    const blink = left < 2500 ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 70)) : 0.8 + 0.2 * Math.sin(now / 300);
+    ctx.globalAlpha = blink;
+    ctx.fillStyle = theme.accent;
+    text('BALL SAVER', BULLET.spawnX, 882, 12, 'center', '900', 4);
+    ctx.globalAlpha = 1;
+  };
+
   /** On-screen flipper buttons outside each flipper, and a pull handle in the plunger lane. */
   const drawTouchControls = (world: World) => {
     if (!touching()) return;
@@ -1378,6 +1397,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
           [`LEVEL ${transition.toLevel + 1}`, 16, '800', rgba(theme.text, 0.7)],
           [next.pony, 40, '900', next.palette.dark],
           [`Every point ×${next.multiplier}!`, 18, '700', theme.text],
+          ['+1 ball', 16, '800', '#e0408f'],
         ],
         next.symbol,
         now,
@@ -1475,6 +1495,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     drawFlipper(world.right);
     drawTouchControls(world);
     drawShotHint(world, now);
+    drawBallSaver(world, now);
     drawAim(world);
     drawBullets(world, now);
     if (!world.ball.isStatic) drawBall(world, now);
