@@ -86,6 +86,11 @@ export class World {
   /** Per bank: when to raise its targets again. */
   private bankResetAt: (number | null)[] = [];
   private flipperHeld = { left: false, right: false };
+  /**
+   * The current ball has touched a flipper since it was served. Only then does the door pull it
+   * and does the final star count, so a plunger launch can't win on its own.
+   */
+  ballFlipped = false;
 
   constructor(highScore = 0) {
     this.game = createGameState(highScore);
@@ -129,6 +134,14 @@ export class World {
     this.game.doorOpen = false;
     this.game.status = 'ready';
     this.buildLevel();
+  }
+
+  /** Dev/test shortcut: reach the current level's target right away. */
+  forceDoorOpen(): void {
+    if (this.game.doorOpen) return;
+    this.game.levelScore = Math.max(this.game.levelScore, LEVELS[this.game.level]!.target);
+    this.game.doorOpen = true;
+    this.openDoor();
   }
 
   /** Replaces the table with the current level's layout and serves a ball. Keeps flippers, score and charge. */
@@ -178,6 +191,7 @@ export class World {
       for (const bullet of this.bullets) this.clampSpeed(bullet.body);
     }
 
+    this.applyDoorPull();
     this.updateGate();
     this.updateBullets();
     this.updateBanks();
@@ -229,6 +243,7 @@ export class World {
       collisionFilter: { category: CATEGORY.BALL, mask: BALL_MASK | CATEGORY.DOOR },
     });
     Composite.add(this.engine.world, this.ball);
+    this.ballFlipped = false;
     if (this.game.doorOpen && !LEVELS[this.game.level]!.final) this.ball.collisionFilter.mask! &= ~CATEGORY.DOOR;
   }
 
@@ -248,6 +263,23 @@ export class World {
     if (!this.finalTarget) return;
     Composite.remove(this.engine.world, this.finalTarget);
     this.finalTarget = null;
+  }
+
+  /** Draws a flipped ball towards the open door or the final star. */
+  private applyDoorPull(): void {
+    if (!this.ballFlipped || this.ball.isStatic || this.transition) return;
+    if (this.game.status !== 'playing' && this.game.status !== 'ready') return;
+    const target = this.finalTarget?.position ?? (this.doorPassable ? { x: DOOR.x, y: DOOR.y } : null);
+    if (!target) return;
+    const { radius, strength } = LEVELS[this.game.level]!.pull;
+    const dx = target.x - this.ball.position.x;
+    const dy = target.y - this.ball.position.y;
+    const d = Math.hypot(dx, dy);
+    if (d > radius || dy > 0 || d < 1) return;
+    // Stronger closer in, so a ball that gets near is not left hovering.
+    const a = strength * (0.5 + 0.5 * (1 - d / radius));
+    const v = this.ball.velocity;
+    Body.setVelocity(this.ball, { x: v.x + (dx / d) * a, y: v.y + (dy / d) * a });
   }
 
   private onScore(result: Pick<ScoreResult, 'doorOpened'>): void {
@@ -299,6 +331,10 @@ export class World {
     const index = Number(id);
     const ctx = { game: this.game, charge: this.charge };
 
+    if (kind === 'paddle') {
+      if (source === 'ball') this.ballFlipped = true;
+      return;
+    }
     if (kind === 'drain') {
       if (source === 'ball') this.loseBall();
       else this.removeBullet(this.bullets.find((x) => x.body === mover)!);
@@ -313,7 +349,8 @@ export class World {
       return;
     }
     if (kind === 'final-target') {
-      if (source === 'ball' && this.game.status !== 'won') {
+      // A ball straight off the plunger just bounces off: it has to be played with a flipper first.
+      if (source === 'ball' && this.ballFlipped && this.game.status !== 'won') {
         win(this.game);
         this.flashes.set(other.label, this.time + 1000);
         this.parkBall();
@@ -331,8 +368,11 @@ export class World {
       const dx = mover.position.x - bumper.x;
       const dy = mover.position.y - bumper.y;
       const len = Math.hypot(dx, dy) || 1;
+      // Never kick straight up: a ball dead centre over a bumper would bounce on it forever.
+      const nx = Math.abs(dx / len) < 0.1 ? (dx < 0 ? -0.1 : 0.1) : dx / len;
+      const ny = Math.sign(dy) * Math.sqrt(1 - nx * nx) || dy / len;
       // Bullets are faster than the kick; they keep their own speed.
-      if (source === 'ball') kick(mover, { x: dx / len, y: dy / len }, KICK.bumperSpeed);
+      if (source === 'ball') kick(mover, { x: nx, y: ny }, KICK.bumperSpeed);
       this.onScore(award(ctx, source, 'bumper'));
     } else if (kind === 'slingshot') {
       const { normal } = this.table.slingshots[index]!;

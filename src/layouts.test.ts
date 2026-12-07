@@ -1,0 +1,147 @@
+/** Headless checks that every pony table is playable. */
+import Matter from 'matter-js';
+import { describe, expect, it } from 'vitest';
+import { PHYSICS, TABLE } from './config';
+import { LAYOUTS } from './layouts';
+import { LEVELS } from './levels';
+import { DOOR } from './table';
+import { NO_CONTROLS, World, type Controls } from './world';
+
+const { Body, Query } = Matter;
+const FPS = 60;
+
+function run(world: World, frames: number, controls: Partial<Controls> = {}, until?: () => boolean): boolean {
+  for (let i = 0; i < frames; i++) {
+    world.step({ ...NO_CONTROLS, ...controls });
+    if (until?.()) return true;
+  }
+  return false;
+}
+
+function place(world: World, x: number, y: number, vx = 0, vy = 0): void {
+  Body.setPosition(world.ball, { x, y });
+  Body.setVelocity(world.ball, { x: vx, y: vy });
+}
+
+function levelWorld(level: number): World {
+  const world = new World();
+  world.jumpToLevel(level);
+  world.game.status = 'playing';
+  return world;
+}
+
+/** True if a ball centred at (x, y) would overlap something solid. */
+function blocked(world: World, x: number, y: number): boolean {
+  const solid = world.engine.world.bodies.filter((b) => b !== world.ball && !b.isSensor);
+  for (let a = 0; a < 8; a++) {
+    const r = PHYSICS.ballRadius + 2;
+    if (Query.point(solid, { x: x + r * Math.cos((a * Math.PI) / 4), y: y + r * Math.sin((a * Math.PI) / 4) }).length)
+      return true;
+  }
+  return Query.point(solid, { x, y }).length > 0;
+}
+
+/** Every flipper shot we try: ball dropped onto a flipper at x, flipped after `delay` frames. */
+function* flipperShots() {
+  for (const side of ['left', 'right'] as const)
+    for (let offset = 15; offset <= 75; offset += 10)
+      for (let delay = 0; delay <= 24; delay += 2) {
+        const x = side === 'left' ? 160 + offset : 395 - offset;
+        yield { side, x, delay };
+      }
+}
+
+describe.each(LEVELS.map((l, i) => [i, l.pony] as const))('level %i (%s) table', (level) => {
+  it('has a layout per level with a bumper style', () => {
+    expect(LAYOUTS[level]).toBeDefined();
+    expect(levelWorld(level).table.bumperStyle).toBe(LAYOUTS[level]!.bumperStyle);
+  });
+
+  it('keeps the area under the door clear', () => {
+    const world = levelWorld(level);
+    for (let x = 255; x <= 345; x += 15)
+      for (let y = DOOR.y + 25; y <= 105; y += 10) expect(blocked(world, x, y), `${x},${y}`).toBe(false);
+  });
+
+  it('a full-power launch reaches the playfield', () => {
+    const world = levelWorld(level);
+    world.game.status = 'ready';
+    run(world, 30);
+    run(world, 60, { down: true });
+    const reached = run(world, 3 * FPS, {}, () => world.ball.position.x < TABLE.laneWallX - 100);
+    expect(reached).toBe(true);
+  });
+
+  it('no plunger launch goes straight through the open door', () => {
+    for (let pull = 2; pull <= 60; pull += 2) {
+      const world = levelWorld(level);
+      world.game.status = 'ready';
+      world.forceDoorOpen();
+      run(world, 30);
+      run(world, pull, { down: true });
+      run(world, 4 * FPS);
+      expect(world.transition, `pull ${pull}`).toBeNull();
+      expect(world.game.status, `pull ${pull}`).not.toBe('won');
+    }
+  }, 60000);
+
+  it('a ball dropped anywhere on the playfield never comes to rest above the flippers', () => {
+    const probe = levelWorld(level);
+    for (let x = 45; x <= 515; x += 50)
+      for (let y = 70; y <= 620; y += 55) {
+        if (blocked(probe, x, y) || y < 240 - Math.sqrt(Math.max(0, 1 - ((x - 300) / 260) ** 2)) * 200) continue;
+        const world = levelWorld(level);
+        place(world, x, y);
+        let still = 0;
+        const done = run(world, 20 * FPS, {}, () => {
+          if (world.game.ballsLeft < 3) return true;
+          const v = world.ball.velocity;
+          still = Math.hypot(v.x, v.y) < 0.05 ? still + 1 : 0;
+          return still > FPS;
+        });
+        expect(done && world.game.ballsLeft < 3, `stuck from (${x}, ${y}) at ${JSON.stringify(world.ball.position)}`).toBe(
+          true,
+        );
+      }
+  }, 120000);
+
+  it('a flipper shot can reach the open door (or the final star)', () => {
+    let hits = 0;
+    let tries = 0;
+    for (const shot of flipperShots()) {
+      const world = levelWorld(level);
+      world.forceDoorOpen();
+      place(world, shot.x, 740);
+      run(world, shot.delay);
+      tries++;
+      const reached = run(world, 5 * FPS, { [shot.side]: true }, () => world.transition !== null || world.game.status === 'won');
+      if (reached) hits++;
+    }
+    console.log(`level ${level + 1} (${LEVELS[level]!.pony}): ${hits}/${tries} flipper shots reach the door`);
+    expect(hits).toBeGreaterThan(0);
+  }, 120000);
+
+  it('every bumper, slingshot, target and rollover scores when the ball hits it', () => {
+    const { table } = levelWorld(level);
+    const cases: { label: string; x: number; y: number; vx: number; vy: number }[] = [];
+    for (const b of table.bumpers) cases.push({ label: b.body.label, x: b.x, y: b.y - b.r - 14, vx: 0, vy: 4 });
+    for (const s of table.slingshots) {
+      const [top, , tip] = s.corners;
+      const m = { x: (top.x + tip.x) / 2, y: (top.y + tip.y) / 2 };
+      cases.push({ label: s.body.label, x: m.x + s.normal.x * 18, y: m.y + s.normal.y * 18, vx: -s.normal.x * 6, vy: -s.normal.y * 6 });
+    }
+    for (const t of table.targets) {
+      // Come in from above the target's face.
+      const n = { x: Math.sin(t.angle), y: -Math.cos(t.angle) };
+      cases.push({ label: t.body.label, x: t.x + n.x * 20, y: t.y + n.y * 20, vx: -n.x * 4, vy: -n.y * 4 });
+    }
+    for (const r of table.rollovers) cases.push({ label: r.body.label, x: r.x, y: r.y - 14, vx: 0, vy: 3 });
+    for (const c of cases) {
+      const world = levelWorld(level);
+      place(world, c.x, c.y, c.vx, c.vy);
+      run(world, 12);
+      expect(world.game.score, c.label).toBeGreaterThan(0);
+      expect(world.flashes.has(c.label), c.label).toBe(true);
+    }
+  });
+});

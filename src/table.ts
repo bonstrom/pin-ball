@@ -38,7 +38,11 @@ export interface Layout {
   rollovers: Point[];
   /** Extra walls: lane dividers, deflectors, guides. */
   walls: Line[];
+  /** How the renderer draws this table's bumpers. */
+  bumperStyle: BumperStyle;
 }
+
+export type BumperStyle = 'flower' | 'apple' | 'balloon' | 'gem' | 'cloud' | 'star';
 
 export interface Table {
   bodies: Matter.Body[];
@@ -53,6 +57,7 @@ export interface Table {
   /** Number of targets in each bank. */
   bankSizes: number[];
   rollovers: { x: number; y: number; body: Matter.Body }[];
+  bumperStyle: BumperStyle;
 }
 
 export const pt = (x: number, y: number): Point => ({ x, y });
@@ -74,8 +79,8 @@ export const DOOR = {
   y: domeY(DOME_CX + DOOR_HALF),
   /** Clear opening a ball passes through. */
   opening: 2 * DOOR_HALF - OUTER_WIDTH,
-  /** Where the final target appears on the last level. */
-  finalTarget: { x: DOME_CX, y: 62, r: 18 },
+  /** Where the final target appears on the last level: below the path a plunger launch takes over the dome. */
+  finalTarget: { x: DOME_CX, y: 88, r: 18 },
 } as const;
 
 /** A static capsule-like wall from a to b. */
@@ -222,5 +227,6 @@ export function createTable(layout: Layout): Table {
     targets,
     bankSizes: layout.targetBanks.map((b) => b.length),
     rollovers,
+    bumperStyle: layout.bumperStyle,
   };
 }

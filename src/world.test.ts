@@ -171,15 +171,16 @@ describe('world', () => {
   it('dropping every target awards the bonus and then resets the row', () => {
     const world = new World();
     world.game.status = 'playing';
-    for (const t of world.table.targets) {
+    for (const t of world.table.targets.filter((x) => x.bank === 0)) {
       placeBall(world, t.x + 6, t.y - 17, -2, 5);
       run(world, 3);
     }
-    expect(world.banks[0]!.down).toEqual([true, true, true, true]);
-    expect(world.game.score).toBe(4 * 250 + 1000);
+    const n = world.table.bankSizes[0]!;
+    expect(world.banks[0]!.down).toEqual(new Array(n).fill(true));
+    expect(world.game.score).toBe(n * 250 + 1000);
     placeBall(world, TABLE.centerX, 600);
     run(world, 45);
-    expect(world.banks[0]!.down).toEqual([false, false, false, false]);
+    expect(world.banks[0]!.down).toEqual(new Array(n).fill(false));
   });
 
   it('does not move while paused', () => {
@@ -272,6 +273,31 @@ describe('world', () => {
       expect(world.left.angle).toBeCloseTo(world.left.rest);
     });
 
+    it('the open door pulls in a flipped ball, but not one fresh off the plunger', () => {
+      for (const flipped of [false, true]) {
+        const world = new World();
+        world.game.status = 'playing';
+        world.forceDoorOpen();
+        world.ballFlipped = flipped;
+        placeBall(world, DOOR.x - 60, 200, 0, -4);
+        run(world, 90);
+        expect(world.transition !== null, `flipped ${flipped}`).toBe(flipped);
+      }
+    });
+
+    it('touching a flipper marks the ball as flipped; a new ball starts unflipped', () => {
+      const world = new World();
+      world.game.status = 'playing';
+      expect(world.ballFlipped).toBe(false);
+      placeBall(world, 210, 760);
+      run(world, 20);
+      expect(world.ballFlipped).toBe(true);
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.game.ballsLeft).toBe(2);
+      expect(world.ballFlipped).toBe(false);
+    });
+
     it('a bullet cannot pass the open door', () => {
       const world = new World();
       openDoor(world);
@@ -313,6 +339,12 @@ describe('world', () => {
       run(world, 15);
       expect(world.game.status).toBe('playing');
 
+      // Straight off the plunger (never flipped) it just bounces off.
+      placeBall(world, x, y + 60, 0, -12);
+      run(world, 15);
+      expect(world.game.status).toBe('playing');
+
+      world.ballFlipped = true;
       placeBall(world, x, y + 60, 0, -12);
       const events: GameEvent[] = [];
       run(world, 15, {}, () => events.push(...world.takeEvents()));

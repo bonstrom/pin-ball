@@ -57,6 +57,14 @@ level. On the last level a final target appears instead. Hitting it wins the gam
 - On level change: remove bullets in flight, clear flashes and cooldowns, keep balls left,
   charge and total score, reset level points to 0.
 
+**Door pull (added in Phase 3, agent decision: needs user OK at playtest)**
+- Without help, a flipper shot almost never got through the 40 px door gap (0–11 of 182
+  scripted shots per table). So the open door (and the final star) now **draws in** a ball
+  that is below it and within a radius, with a strength that falls per level
+  (`LEVELS[i].pull`). This also sets the difficulty curve.
+- The pull and the final star only work on a ball that has **touched a flipper since it was
+  served** (`World.ballFlipped`), so a plunger launch can't fly in or win on its own.
+
 **Final level (Twilight, level 6)**
 - No door. When level points ≥ 60,000, a **final target** (star-shaped, glowing) appears at the
   door spot.
@@ -253,9 +261,9 @@ Status: Complete
   server serves the page with the `?level` code (not checked in a browser).
 
 ## Phase 3: Six pony table layouts
-Status: Not started
+Status: Complete
 
-- [ ] Add `src/layouts.ts` with `LAYOUTS[6]` designed around each pony (ideas in the design
+- [x] Add `src/layouts.ts` with `LAYOUTS[6]` designed around each pony (ideas in the design
       table). Rules for every layout:
   - nothing overlaps the shared frame, the flipper sweep area (y > ~640 between the guides),
     the plunger lane, or a clear channel below the door gap;
@@ -265,9 +273,9 @@ Status: Not started
     ≥ 2.5× ball diameter or < ball diameter);
   - difficulty roughly rises with the level (e.g. narrower door approach, faster lanes on
     Rainbow Dash).
-- [ ] Each layout records cosmetic hints the renderer will use (e.g. bumper style
+- [x] Each layout records cosmetic hints the renderer will use (e.g. bumper style
       `'flower' | 'apple' | 'balloon' | 'gem' | 'cloud' | 'star'`).
-- [ ] Headless tests in `src/layouts.test.ts`, looped over all six layouts:
+- [x] Headless tests in `src/layouts.test.ts`, looped over all six layouts:
   - **No resting spots**: drop the ball from a grid of ~40 start points across the playfield
     with flippers down; after 15 s simulated each ball has drained or is still moving (speed
     > 0.05) — none stuck above the flippers.
@@ -285,7 +293,41 @@ Status: Not started
 - Commit: `Add six pony table layouts`.
 
 ### Phase Summary
-_(write when phase completes)_
+- `src/layouts.ts`: six layouts (`FLUTTERSHY`, `APPLEJACK`, `PINKIE_PIE`, `RARITY`,
+  `RAINBOW_DASH`, `TWILIGHT`) plus `CLASSIC` (unused, kept for reference). Helpers: `row()`
+  (slanted target bank), `mirrorRow()`, `lanes()` (rollover lanes with dividers), `bumper()`.
+  Shared on every table: the classic slingshots and the left-wall deflector.
+  - Fluttershy: 3 big flower bumpers, a right bank of 3, top-left lanes.
+  - Applejack: a 3-bumper apple tree on the left + 1 right bumper; a left bank of 4 and a right
+    bank of 3; 2 lanes right of the door.
+  - Pinkie Pie: 6 small balloon bumpers kept off the centre column; a right bank of 3.
+  - Rarity: 2 gem bumpers + 1 high on the right; banks left 4, right 4, upper-left 3; 1
+    rollover lane on the right.
+  - Rainbow Dash: two rails forming a funnel towards the door, 3 cloud bumpers outside it,
+    2 rollovers inside the funnel, a right bank of 3.
+  - Twilight: 3 star bumpers, banks left 4 and right 3, top-left lanes.
+- `Layout.bumperStyle` (`flower | apple | balloon | gem | cloud | star`) → `Table.bumperStyle`,
+  for the renderer.
+- **Door pull** (see design addendum): `LEVELS[i].pull = { radius, strength }`, applied once
+  per frame in `World.applyDoorPull()` with a falloff (`strength × (0.5 + 0.5 × (1 − d/r))`),
+  only to a ball below the target and with `ballFlipped` set. Values: Fluttershy 380/1.0,
+  Applejack 270/0.7, Pinkie 250/0.6, Rarity 230/0.55, Rainbow Dash 160/0.4, Twilight 170/0.45.
+  Measured door hits out of 182 scripted flipper shots: **36 / 26 / 16 / 12 / 12 / 12**.
+- The final star moved to y 88: at y 62 it sat in the plunger orbit path. It only counts for a
+  ball with `ballFlipped`; otherwise the ball just bounces off.
+- Bumper kicks are never perfectly vertical (minimum ±0.1 sideways), because a ball dead
+  centre over a bumper juggled on it forever.
+- `World.forceDoorOpen()` (dev/test) and a public `World.ballFlipped`.
+- Tests: `src/layouts.test.ts`, 7 checks × 6 tables (clear area under the door, full-power
+  launch reaches the playfield, no plunger launch through the open door or onto the star,
+  drop-anywhere grid never rests, flipper shots reach the door/star (and logs the count), every
+  scoring element scores). `world.test.ts`: the bank test no longer assumes 4 targets; new
+  tests for the pull/flipped rule and for an unflipped ball bouncing off the star.
+- Tuning probe used (not committed): the scratchpad script `zz-probe.test.ts`. Copy it into
+  `src/` to rerun; it counts door hits per level via the `LEVELS=0,1` env var. If kept in
+  `src/`, `tsc` needs Node types for `process`.
+- Verification: `npx tsc --noEmit` clean; `npm test` → 7 files, 102 tests pass (~25 s);
+  `npm run build` OK.
 
 ## Phase 4: Pastel pony renderer
 Status: Not started

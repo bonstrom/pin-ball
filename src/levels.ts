@@ -24,6 +24,12 @@ export interface Level {
   symbol: PonySymbol;
   /** The last level shows a final target instead of a door. */
   final: boolean;
+  /**
+   * The open door (or the final star) draws in a ball that has been flipped and is below it and
+   * within `radius`: `strength` px/frame² of extra speed towards it each frame. Weaker on later
+   * levels, so they are harder.
+   */
+  pull: { radius: number; strength: number };
 }
 
 export const LEVELS: readonly Level[] = [
@@ -34,6 +40,7 @@ export const LEVELS: readonly Level[] = [
     palette: { coat: '#fff3a8', mane: ['#ffb8d9', '#f79ac8'], accent: '#ff8fc4', light: '#fffbe8', dark: '#8a5a72' },
     symbol: 'butterfly',
     final: false,
+    pull: { radius: 380, strength: 1 },
   },
   {
     pony: 'Applejack',
@@ -42,6 +49,7 @@ export const LEVELS: readonly Level[] = [
     palette: { coat: '#ffbe6b', mane: ['#ffe9a0', '#f7d27a'], accent: '#e8434c', light: '#fff3e2', dark: '#7a4a24' },
     symbol: 'apple',
     final: false,
+    pull: { radius: 270, strength: 0.7 },
   },
   {
     pony: 'Pinkie Pie',
@@ -50,6 +58,7 @@ export const LEVELS: readonly Level[] = [
     palette: { coat: '#ffb3dc', mane: ['#ff5fae', '#e0408f'], accent: '#4fc3f7', light: '#fff0f8', dark: '#8a2f63' },
     symbol: 'balloon',
     final: false,
+    pull: { radius: 250, strength: 0.6 },
   },
   {
     pony: 'Rarity',
@@ -58,6 +67,7 @@ export const LEVELS: readonly Level[] = [
     palette: { coat: '#f7f7fb', mane: ['#7a5fc9', '#5b44a8'], accent: '#5ec8f2', light: '#f6f3ff', dark: '#46367f' },
     symbol: 'diamond',
     final: false,
+    pull: { radius: 230, strength: 0.55 },
   },
   {
     pony: 'Rainbow Dash',
@@ -72,6 +82,7 @@ export const LEVELS: readonly Level[] = [
     },
     symbol: 'bolt',
     final: false,
+    pull: { radius: 160, strength: 0.4 },
   },
   {
     pony: 'Twilight Sparkle',
@@ -80,6 +91,7 @@ export const LEVELS: readonly Level[] = [
     palette: { coat: '#cfa6e8', mane: ['#2b3a8c', '#6b3fa0', '#ed4a9b'], accent: '#ed4a9b', light: '#f7f0ff', dark: '#3b2466' },
     symbol: 'star',
     final: true,
+    pull: { radius: 170, strength: 0.45 },
   },
 ];
 
