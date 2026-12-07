@@ -2,17 +2,21 @@
   "name": "pin-ball-2d",
   "private": true,
   "version": "0.1.0",
+  "homepage": "https://bonstrom.github.io/pin-ball",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "predeploy": "npm test && npm run build",
+    "deploy": "gh-pages -d dist"
   },
   "dependencies": {
     "matter-js": "^0.20.0"
   },
   "devDependencies": {
     "@types/matter-js": "^0.20.2",
+    "gh-pages": "^6.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

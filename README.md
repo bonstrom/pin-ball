@@ -12,7 +12,13 @@ npm run dev      # then open the printed http://localhost:5173
 ```
 
 Other scripts: `npm test` (rules, physics, table, renderer and sound checks), `npm run build`
-(static site in `dist/`), `npx vite preview` (serve that build).
+(static site in `dist/`), `npx vite preview` (serve that build at `/pin-ball/`).
+
+## Deploy
+
+Live at <https://bonstrom.github.io/pin-ball>. `npm run deploy` runs the tests, builds, and
+pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves. The site path comes from
+`homepage` in `package.json` (see `vite.config.ts`).
 
 ## Controls
 
