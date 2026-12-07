@@ -410,7 +410,7 @@ Status: Complete
   build` OK; `curl localhost:5199 | grep "Pony Pinball"` matches.
 
 ## Phase 5: Sounds, docs and tuning
-Status: In progress (everything done except the user playtest)
+Status: Complete
 
 - [x] `src/sound.ts`: support multi-note sounds (a list of `[freq, start, duration, type]`
       notes). Re-voice the existing events as cuter chimes. Add jingles: `doorOpen` (rising
@@ -422,7 +422,7 @@ Status: In progress (everything done except the user playtest)
       minutes per layout, recording points per minute) to check that targets are reachable in
       a reasonable time (roughly 2–5 minutes of play per level). Adjust `LEVEL_TARGETS` and
       record the numbers here.
-- [ ] Ask the user to playtest all six levels and the victory screen. Apply their feedback.
+- [x] Ask the user to playtest all six levels and the victory screen. Apply their feedback.
 
 ### Verification Plan
 - `npm test`, `npx tsc --noEmit`, `npm run build` → all pass.
@@ -431,7 +431,7 @@ Status: In progress (everything done except the user playtest)
 - Commit: `Pony sounds, README and tuning`.
 
 ### Phase Summary
-_(Partial; finish after the playtest.)_
+Playtest (2026-12-07): "It plays nicely." The requested changes (freeze while aiming, one shot at a time, depth) became Phase 6. The user accepted the door pull, the difficulty and the sounds without changes.
 - `src/sound.ts`: a sound is now a list of notes `[fromHz, toHz, at, duration, wave, volume]`
   with an 8 ms attack and an exponential decay (`VOLUME` 0.07). Events are re-voiced as chimes;
   new jingles `doorOpen` (7-note rising arpeggio), `levelUp` (short fanfare) and `victory`
@@ -465,7 +465,7 @@ _(Partial; finish after the playtest.)_
   headless, so the user needs to listen.
 
 ## Phase 6: Playtest feedback: calm aiming, one shot, depth
-Status: Complete (pending the user's next playtest)
+Status: Complete
 
 User feedback 2026-12-07: "It plays nicely." Requested: pause the game while aiming; allow only
 one shot and start with none; give the visuals some depth. Clarified with the user:
@@ -522,13 +522,43 @@ one shot and start with none; give the visuals some depth. Clarified with the us
 - Note: the user had their own `npm run dev` on port 5173, and Vite 8 refuses a second dev
   server for the same project (command lock). Screenshots were taken read-only against the
   user's server instead.
+- User reviewed it: "Looks great."
 - Verification: `npx tsc --noEmit` clean; `npm test` → 127 passed + 1 skipped (new: freeze
   while aiming, one shot at a time and no charging in flight, empty meter on level change);
   `npm run build` OK. Screenshots of Fluttershy, Rarity aiming/fired and Rainbow Dash aiming
   checked by eye; no console exceptions.
 
 ## Final Recap
-_(write when all phases complete: summary of the entire piece of work)_
+Neon Pinball became **Pony Pinball** on branch `pony-theme` (7 commits on top of `d5748fb`):
+- **Levels** (`src/levels.ts`): six Mane 6 levels (Fluttershy → Twilight Sparkle) with ×1–×6
+  multipliers, rising targets (5k/12k/21k/32k/45k/60k), palettes, symbols and a per-level door
+  pull. `GameState` tracks level, level points, total score, door state and a `won` status.
+- **Tables** (`src/table.ts`, `src/layouts.ts`): a shared frame (dome with a door gap,
+  plunger lane, guides, drain) plus six themed layouts. The castle door opens at the target,
+  draws in a flipped ball, and moves you to the next level after a 2 s transition. On the
+  final level a star appears instead; hitting it with a flipped ball wins.
+- **Look** (`src/render.ts`, `src/theme.ts`, `src/symbols.ts`): a pastel, raised-and-lit
+  renderer themed per pony with original vector symbols. It has a castle, HUD with level
+  progress / total / best / balls / magic, and cards for transition, victory, game over and
+  pause. No image files.
+- **Magic shot**: one at a time, the meter starts empty on every level, and the game freezes
+  while aiming.
+- **Sound** (`src/sound.ts`): multi-note chimes and jingles for door, level-up and victory.
+- **Tests**: 127 (rules, levels, physics, door, all six tables, renderer smoke test, sounds)
+  plus an opt-in autoplay tuning bot.
+- Decisions made along the way: the door pull (pure flipper shots almost never hit the 40 px
+  gap); the star and pull only count for a ball that has touched a flipper; bumper kicks never
+  go perfectly vertical; targets left as-is because 3 balls per game already makes a full run
+  hard.
 
 ## Deployment Plan
-_(write when all phases complete: step-by-step deployment instructions)_
+Local play only (hosting was out of scope); nothing is pushed.
+1. `git switch pony-theme` (or merge it into `main` when happy: `git switch main && git merge
+   --ff-only pony-theme`).
+2. `npm install` (if `node_modules` is missing).
+3. Check: `npx tsc --noEmit && npm test && npm run build`. All pass (1 test skipped by design).
+4. Play: `npm run dev` and open the printed URL, or `npx vite preview` to serve the built
+   `dist/`. `dist/` is a static site and can be copied to any static web host if that's ever
+   wanted.
+5. Dev-only URL settings (`?level=`, `&door=open`, `&magic=full`, `&score=`, `&demo=`) don't
+   exist in the production build.
