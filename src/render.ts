@@ -80,6 +80,8 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
   let scale = 1;
   let backdropFor: Table | null = null;
   let theme: Theme = themeFor(LEVELS[0]!);
+  /** The playfield outline (table coordinates), for the glass sheen. */
+  let fieldPath: Path2D | null = null;
 
   const resize = () => {
     scale = Math.min(window.innerWidth / TABLE.width, window.innerHeight / VIEW_HEIGHT);
@@ -103,13 +105,28 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     c.strokeStyle = color;
     c.fillStyle = color;
     c.shadowColor = rgba(color, alpha);
-    // shadowBlur ignores the canvas transform.
+    // shadowBlur and shadow offsets ignore the canvas transform.
     c.shadowBlur = blur * scale;
+    c.shadowOffsetX = 0;
+    c.shadowOffsetY = 0;
   };
 
   const noGlow = (c: CanvasRenderingContext2D) => {
     c.shadowBlur = 0;
+    c.shadowOffsetX = 0;
+    c.shadowOffsetY = 0;
     c.shadowColor = 'transparent';
+  };
+
+  /**
+   * The next shape casts a soft shadow down and to the right: the light comes from the top-left.
+   * `height` is how far the object stands off the table.
+   */
+  const dropShadow = (c: CanvasRenderingContext2D, height: number, alpha = 0.3) => {
+    c.shadowColor = rgba(theme.outline, alpha);
+    c.shadowBlur = height * 1.4 * scale;
+    c.shadowOffsetX = height * 0.6 * scale;
+    c.shadowOffsetY = height * scale;
   };
 
   const line = (c: CanvasRenderingContext2D, a: Point, b: Point, width: number) => {
@@ -152,24 +169,37 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     ctx.fillText(value, x, y);
   };
 
-  /** A rounded candy-stick wall along a polyline: soft outline, coloured body, white shine. */
+  /**
+   * A raised, rounded candy-stick wall along a polyline: cast shadow, outline, coloured body,
+   * then a lit upper-left edge and a shaded lower-right edge.
+   */
   const candyPath = (c: CanvasRenderingContext2D, points: Point[], width: number, color: string) => {
     // One path per polyline, so translucent layers don't double up at the joints.
-    c.beginPath();
-    c.moveTo(points[0]!.x, points[0]!.y);
-    for (const p of points.slice(1)) c.lineTo(p.x, p.y);
+    const path = (dx = 0, dy = 0) => {
+      c.beginPath();
+      c.moveTo(points[0]!.x + dx, points[0]!.y + dy);
+      for (const p of points.slice(1)) c.lineTo(p.x + dx, p.y + dy);
+    };
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    glow(c, color, 8, 0.45);
-    c.strokeStyle = rgba(theme.outline, 0.55);
+    path();
+    dropShadow(c, width > 10 ? 6 : 4.5);
+    c.strokeStyle = mix(theme.outline, color, 0.35);
     c.lineWidth = width + 3;
     c.stroke();
     noGlow(c);
     c.strokeStyle = color;
     c.lineWidth = width;
     c.stroke();
-    c.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-    c.lineWidth = Math.max(1.2, width * 0.25);
+    // Bevel: both bands stay inside the body (offset + half their width < width / 2).
+    const o = width * 0.16;
+    path(o, o);
+    c.strokeStyle = rgba(mix(color, theme.outline, 0.5), 0.45);
+    c.lineWidth = width * 0.3;
+    c.stroke();
+    path(-o, -o);
+    c.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    c.lineWidth = Math.max(1.2, width * 0.26);
     c.stroke();
   };
 
@@ -224,6 +254,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       field.lineTo(w.b.x, w.b.y);
     });
     field.closePath();
+    fieldPath = field;
 
     c.save();
     c.clip(field);
@@ -280,9 +311,22 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       c.stroke();
     }
 
-    // Plunger lane is a slightly deeper channel.
-    c.fillStyle = rgba(palette.dark, 0.08);
+    // Plunger lane is a channel sunk into the table: darker, with the lane wall's shadow on its floor.
+    c.fillStyle = rgba(palette.dark, 0.1);
     c.fillRect(TABLE.laneWallX, 255, TABLE.right - TABLE.laneWallX + 10, TABLE.height);
+    const laneShade = c.createLinearGradient(TABLE.laneWallX, 0, TABLE.laneWallX + 22, 0);
+    laneShade.addColorStop(0, rgba(palette.dark, 0.22));
+    laneShade.addColorStop(1, rgba(palette.dark, 0));
+    c.fillStyle = laneShade;
+    c.fillRect(TABLE.laneWallX, 255, 22, TABLE.height);
+
+    // The floor darkens towards the raised rim, more on the lower-right (away from the light).
+    c.lineJoin = 'round';
+    for (const [w, a] of [[48, 0.05], [28, 0.06], [14, 0.08]] as const) {
+      c.lineWidth = w;
+      c.strokeStyle = rgba(palette.dark, a);
+      c.stroke(field);
+    }
 
     // Gentle vignette.
     const vig = c.createRadialGradient(cx, 450, 300, cx, 450, 650);
@@ -292,18 +336,26 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     c.fillRect(0, 0, TABLE.width, TABLE.height);
     c.restore();
 
-    // Slingshot bodies (the kicker face is drawn live).
+    // Slingshot bodies: raised pastel blocks lit from the top-left (the kicker face is drawn live).
     for (const s of table.slingshots) {
       const [a, b, t] = s.corners;
-      c.fillStyle = rgba(theme.sling, 0.25);
-      c.beginPath();
-      c.moveTo(a.x, a.y);
-      c.lineTo(b.x, b.y);
-      c.lineTo(t.x, t.y);
-      c.closePath();
+      const block = () => {
+        c.beginPath();
+        c.moveTo(a.x, a.y);
+        c.lineTo(b.x, b.y);
+        c.lineTo(t.x, t.y);
+        c.closePath();
+      };
+      block();
+      dropShadow(c, 6);
+      const face = c.createLinearGradient(Math.min(a.x, t.x), a.y, Math.max(a.x, t.x), b.y);
+      face.addColorStop(0, mix(theme.sling, WHITE, 0.75));
+      face.addColorStop(1, mix(theme.sling, WHITE, 0.35));
+      c.fillStyle = face;
       c.fill();
-      c.fillStyle = rgba(WHITE, 0.8);
-      drawSymbol(c, 'heart', (a.x + b.x + t.x) / 3, (a.y + b.y + t.y) / 3, 6);
+      noGlow(c);
+      c.fillStyle = WHITE;
+      drawSymbol(c, 'heart', (a.x + b.x + t.x) / 3, (a.y + b.y + t.y) / 3, 6.5);
     }
 
     // Walls at their physics width so the ball bounces off what you see.
@@ -516,12 +568,19 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     // Towers with pointed roofs and pennants.
     for (const side of [-1, 1]) {
       const tx = x + side * (archHalf + 16);
-      ctx.fillStyle = stone;
+      // Round towers: lit on the left, shaded on the right, casting a shadow on the table.
+      const shade = ctx.createLinearGradient(tx - 11, 0, tx + 11, 0);
+      shade.addColorStop(0, mix(stone, WHITE, 0.6));
+      shade.addColorStop(0.45, stone);
+      shade.addColorStop(1, mix(stone, palette.dark, 0.3));
+      ctx.fillStyle = shade;
       ctx.strokeStyle = stoneEdge;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(tx - 11, -2, 22, sill + 10, 3);
+      dropShadow(ctx, 7);
       ctx.fill();
+      noGlow(ctx);
       ctx.stroke();
       ctx.fillStyle = rgba(palette.dark, 0.25);
       ctx.beginPath();
@@ -552,10 +611,15 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     arch.arc(x, archTop + archHalf, archHalf, Math.PI, 0);
     arch.lineTo(x + archHalf, sill);
     arch.closePath();
-    ctx.fillStyle = stone;
+    const wallFace = ctx.createLinearGradient(0, -3, 0, sill);
+    wallFace.addColorStop(0, mix(stone, WHITE, 0.4));
+    wallFace.addColorStop(1, mix(stone, palette.dark, 0.12));
+    ctx.fillStyle = wallFace;
     ctx.beginPath();
     ctx.roundRect(x - archHalf - 8, -3, archHalf * 2 + 16, sill + 3, 4);
+    dropShadow(ctx, 6);
     ctx.fill();
+    noGlow(ctx);
     ctx.strokeStyle = stoneEdge;
     ctx.lineWidth = 1.5;
     ctx.stroke();
@@ -655,13 +719,23 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
   const drawRollovers = (world: World, lit: (label: string) => number) => {
     for (const r of world.table.rollovers) {
       const k = lit(r.body.label);
-      ctx.fillStyle = rgba(WHITE, 0.75);
+      // A cup carved into the table: shadow inside the upper-left rim, light on the lower-right.
+      const cup = ctx.createRadialGradient(r.x + 2, r.y + 3, 2, r.x, r.y, 11);
+      cup.addColorStop(0, rgba(WHITE, 0.85));
+      cup.addColorStop(1, mix(theme.bgBottom, theme.outline, 0.25));
+      ctx.fillStyle = cup;
       circle(ctx, r.x, r.y, 10);
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = rgba(theme.outline, 0.4);
-      circle(ctx, r.x, r.y, 10, false);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = rgba(theme.outline, 0.45);
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 9.5, Math.PI * 0.75, Math.PI * 1.75);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(WHITE, 0.9);
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 9.5, Math.PI * 1.75, Math.PI * 2.75);
+      ctx.stroke();
       if (k > 0) glow(ctx, theme.rollover, 18 * k, 0.9);
-      ctx.fillStyle = k > 0 ? theme.rollover : rgba(theme.rollover, 0.45);
+      ctx.fillStyle = k > 0 ? theme.rollover : rgba(theme.rollover, 0.5);
       drawSymbol(ctx, 'heart', r.x, r.y + 0.5, 6 + 2 * k);
       noGlow(ctx);
     }
@@ -669,43 +743,62 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
 
   const drawBumpers = (world: World, lit: (label: string) => number, now: number) => {
     const symbol: SymbolKind = BUMPER_SYMBOL[world.table.bumperStyle];
+    const cloud = world.table.bumperStyle === 'cloud';
     world.table.bumpers.forEach((b, i) => {
       const k = lit(b.body.label);
       const { x, y, r } = b;
-      // Soft shadow.
-      ctx.fillStyle = rgba(theme.outline, 0.18);
-      circle(ctx, x + 3, y + 5, r + 1);
+      // A kick pushes the dome down into its base a little.
+      const press = 1.5 * k;
 
-      // Outer ring.
-      glow(ctx, theme.bumper, 10 + 18 * k, 0.6 + 0.3 * k);
-      const ring = ctx.createRadialGradient(x, y - r * 0.3, r * 0.2, x, y, r);
-      ring.addColorStop(0, mix(theme.bumperRing, WHITE, 0.5));
-      ring.addColorStop(1, theme.bumperRing);
-      ctx.fillStyle = ring;
+      // Base ring standing on the table, casting a shadow.
+      dropShadow(ctx, 8);
+      const base = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+      base.addColorStop(0, mix(theme.bumperRing, WHITE, 0.45));
+      base.addColorStop(1, mix(theme.bumperRing, theme.outline, 0.3));
+      ctx.fillStyle = base;
       circle(ctx, x, y, r);
       noGlow(ctx);
-      ctx.strokeStyle = rgba(theme.outline, 0.5);
+      ctx.strokeStyle = rgba(theme.outline, 0.55);
       ctx.lineWidth = 1.5;
       circle(ctx, x, y, r, false);
 
-      // Twinkling dots around the rim.
-      ctx.fillStyle = rgba(WHITE, 0.85);
+      // Twinkling studs around the rim.
       const spin = now / (900 + i * 130) * (i % 2 ? -1 : 1);
       for (let d = 0; d < 8; d++) {
         const a = spin + (d * TAU) / 8;
-        circle(ctx, x + Math.cos(a) * (r - 4), y + Math.sin(a) * (r - 4), 1.4 + k);
+        const sx = x + Math.cos(a) * (r - 4);
+        const sy = y + Math.sin(a) * (r - 4);
+        ctx.fillStyle = rgba(theme.outline, 0.35);
+        circle(ctx, sx + 0.6, sy + 0.9, 1.6 + k);
+        ctx.fillStyle = rgba(WHITE, 0.95);
+        circle(ctx, sx, sy, 1.4 + k);
       }
 
-      // Cap with the table's symbol.
-      const capR = r - 8 + 3 * k;
-      const cap = ctx.createRadialGradient(x - capR * 0.35, y - capR * 0.4, 1, x, y, capR);
-      cap.addColorStop(0, WHITE);
-      // Rainbow Dash's white clouds need a sky to show against.
-      const capBase = world.table.bumperStyle === 'cloud' ? '#7ccbf2' : theme.bumper;
-      cap.addColorStop(1, k > 0 ? mix(capBase, WHITE, 0.4) : mix(capBase, WHITE, world.table.bumperStyle === 'cloud' ? 0.3 : 0.7));
-      ctx.fillStyle = cap;
-      circle(ctx, x, y, capR);
-      drawSymbol(ctx, symbol, x, y, capR * 0.78, Math.sin(now / 600 + i) * 0.12);
+      // Glossy dome on top, lit from the top-left, with a soft shadow on the base.
+      const capR = r - 8;
+      const cx = x - 1 + press * 0.4;
+      const cy = y - 2 + press;
+      if (k > 0) glow(ctx, theme.bumper, 20 * k, 0.8);
+      else dropShadow(ctx, 3, 0.35);
+      const capBase = cloud ? '#7ccbf2' : theme.bumper;
+      const dome = ctx.createRadialGradient(cx - capR * 0.4, cy - capR * 0.45, 1, cx, cy, capR);
+      dome.addColorStop(0, WHITE);
+      dome.addColorStop(0.55, mix(capBase, WHITE, cloud ? 0.45 : 0.72 - 0.3 * k));
+      dome.addColorStop(1, mix(capBase, theme.outline, cloud ? 0.1 : 0.05));
+      ctx.fillStyle = dome;
+      circle(ctx, cx, cy, capR);
+      noGlow(ctx);
+      drawSymbol(ctx, symbol, cx, cy, capR * 0.72, Math.sin(now / 600 + i) * 0.12);
+      // Specular highlight and a rim of reflected light at the bottom-right.
+      ctx.fillStyle = rgba(WHITE, 0.75);
+      ctx.beginPath();
+      ctx.ellipse(cx - capR * 0.38, cy - capR * 0.48, capR * 0.32, capR * 0.16, -0.6, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = rgba(WHITE, 0.55);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, capR - 1.5, Math.PI * 0.1, Math.PI * 0.6);
+      ctx.stroke();
 
       // Ripple ring while lit.
       if (k > 0) {
@@ -731,7 +824,8 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
         ctx.quadraticCurveTo(mid.x, mid.y, tip.x, tip.y);
       };
       ctx.lineCap = 'round';
-      glow(ctx, theme.sling, 6 + 16 * k);
+      if (k > 0) glow(ctx, theme.sling, 6 + 16 * k);
+      else dropShadow(ctx, 5);
       ctx.strokeStyle = rgba(theme.outline, 0.5);
       ctx.lineWidth = 11 + 2 * k;
       path();
@@ -754,26 +848,41 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       ctx.translate(t.x, t.y);
       ctx.rotate(t.angle);
       if (down) {
-        ctx.fillStyle = rgba(theme.outline, 0.25);
+        // An empty slot in the table.
+        ctx.fillStyle = rgba(theme.outline, 0.3);
         ctx.beginPath();
-        ctx.roundRect(-t.w / 2, -2, t.w, 4, 2);
+        ctx.roundRect(-t.w / 2, -2.5, t.w, 5, 2.5);
         ctx.fill();
+        ctx.fillStyle = rgba(WHITE, 0.7);
+        ctx.fillRect(-t.w / 2 + 3, 1.5, t.w - 6, 1);
       } else {
-        glow(ctx, theme.target, 8, 0.5);
+        const r = gem ? 2 : 5;
+        // The block stands up: its side face shows 1 px right and 3.5 px down on screen (turned
+        // into the target's rotated frame), and it casts a shadow.
+        const [sx, sy] = [1, 3.5];
+        const lx = sx * Math.cos(t.angle) + sy * Math.sin(t.angle);
+        const ly = sy * Math.cos(t.angle) - sx * Math.sin(t.angle);
+        dropShadow(ctx, 5);
+        ctx.fillStyle = mix(theme.target, theme.outline, 0.35);
+        ctx.beginPath();
+        ctx.roundRect(-t.w / 2 + lx, -t.h / 2 + ly, t.w, t.h, r);
+        ctx.fill();
+        noGlow(ctx);
         const g = ctx.createLinearGradient(0, -t.h / 2, 0, t.h / 2);
-        g.addColorStop(0, mix(theme.target, WHITE, 0.6));
+        g.addColorStop(0, mix(theme.target, WHITE, 0.65));
         g.addColorStop(1, theme.target);
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.roundRect(-t.w / 2, -t.h / 2, t.w, t.h, gem ? 2 : 5);
+        ctx.roundRect(-t.w / 2, -t.h / 2, t.w, t.h, r);
         ctx.fill();
-        noGlow(ctx);
         ctx.strokeStyle = rgba(theme.outline, 0.55);
         ctx.lineWidth = 1.2;
         ctx.stroke();
+        ctx.fillStyle = rgba(WHITE, 0.8);
+        ctx.fillRect(-t.w / 2 + 4, -t.h / 2 + 1.5, t.w - 8, 1.5);
         ctx.fillStyle = rgba(WHITE, 0.95);
-        if (gem) drawSymbol(ctx, 'sparkle', 0, 0, 4.5);
-        else drawSymbol(ctx, 'heart', 0, 0.5, 3.8);
+        if (gem) drawSymbol(ctx, 'sparkle', 0, 0.5, 4.5);
+        else drawSymbol(ctx, 'heart', 0, 1, 3.8);
       }
       ctx.restore();
     });
@@ -791,20 +900,28 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     const a = at(inset);
     const b = at(FLIPPER.length - inset);
 
-    ctx.strokeStyle = rgba(theme.outline, 0.2);
-    line(ctx, { x: a.x + 3, y: a.y + 5 }, { x: b.x + 3, y: b.y + 5 }, FLIPPER.thickness);
-    ctx.strokeStyle = rgba(theme.outline, 0.7);
+    // Raised bat: cast shadow, outline, body, shaded underside, lit top edge, mane stripe.
+    dropShadow(ctx, 7);
+    ctx.strokeStyle = rgba(theme.outline, 0.75);
     line(ctx, a, b, FLIPPER.thickness);
+    noGlow(ctx);
     ctx.strokeStyle = theme.paddle;
     line(ctx, a, b, FLIPPER.thickness - 3);
+    ctx.strokeStyle = rgba(mix(theme.paddle, theme.outline, 0.45), 0.6);
+    line(ctx, at(inset + 2, 3), at(FLIPPER.length - inset - 3, 3), 4);
     ctx.strokeStyle = theme.walls[0]!;
-    line(ctx, at(inset + 6, 1.5), at(FLIPPER.length - inset - 8, 1.5), 3);
-    ctx.strokeStyle = rgba(WHITE, 0.85);
+    line(ctx, at(inset + 6, 0.5), at(FLIPPER.length - inset - 8, 0.5), 2.5);
+    ctx.strokeStyle = rgba(WHITE, 0.9);
     line(ctx, at(inset + 4, -3), at(FLIPPER.length - inset - 6, -3), 2);
 
-    // Pivot cap: a little heart.
-    ctx.fillStyle = WHITE;
+    // Pivot cap: a domed rivet with a little heart.
+    dropShadow(ctx, 2);
+    const rivet = ctx.createRadialGradient(f.pivot.x - 1.5, f.pivot.y - 1.5, 0.5, f.pivot.x, f.pivot.y, 5.5);
+    rivet.addColorStop(0, WHITE);
+    rivet.addColorStop(1, mix(WHITE, theme.outline, 0.25));
+    ctx.fillStyle = rivet;
     circle(ctx, f.pivot.x, f.pivot.y, 5);
+    noGlow(ctx);
     ctx.fillStyle = theme.accent;
     drawSymbol(ctx, 'heart', f.pivot.x, f.pivot.y + 0.5, 3.5);
   };
@@ -926,18 +1043,28 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     drawTrail(trail, PHYSICS.ballRadius, theme.magic);
 
     const r = PHYSICS.ballRadius;
-    ctx.fillStyle = rgba(theme.outline, 0.22);
-    circle(ctx, x + 3, y + 5, r);
+    // Contact shadow right under the ball, and a softer one cast down-right.
+    const contact = ctx.createRadialGradient(x + 2, y + 4, 1, x + 2, y + 4, r * 1.1);
+    contact.addColorStop(0, rgba(theme.outline, 0.4));
+    contact.addColorStop(1, rgba(theme.outline, 0));
+    ctx.fillStyle = contact;
+    circle(ctx, x + 2, y + 4, r * 1.1);
 
-    // Pearly ball with a slowly turning pastel sheen.
-    glow(ctx, WHITE, 10, 0.9);
+    // Pearly ball, lit from the top-left, with the table's colour reflected underneath.
+    dropShadow(ctx, 6, 0.35);
     const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r);
     g.addColorStop(0, WHITE);
-    g.addColorStop(0.55, '#f3eefc');
-    g.addColorStop(1, '#c9c2de');
+    g.addColorStop(0.5, '#f3eefc');
+    g.addColorStop(0.85, '#c9c2de');
+    g.addColorStop(1, '#a39cbd');
     ctx.fillStyle = g;
     circle(ctx, x, y, r);
     noGlow(ctx);
+    ctx.strokeStyle = rgba(mix(theme.bgBottom, theme.accent, 0.3), 0.7);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, r - 1.5, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
     ctx.lineWidth = 2;
     theme.walls.slice(0, 3).forEach((w, i) => {
       const a = now / 700 + (i * TAU) / 3;
@@ -979,6 +1106,22 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       drawSymbol(ctx, 'sparkle', x, y, BULLET.radius, -now / 150);
     }
     for (const key of bulletTrails.keys()) if (!alive.has(key)) bulletTrails.delete(key);
+  };
+
+  /** A faint glass sheet over the table: a soft diagonal reflection and a highlight near the top. */
+  const drawGlass = () => {
+    if (!fieldPath) return;
+    ctx.save();
+    ctx.clip(fieldPath);
+    const sheen = ctx.createLinearGradient(0, 0, TABLE.width, TABLE.height * 0.7);
+    sheen.addColorStop(0, rgba(WHITE, 0.16));
+    sheen.addColorStop(0.22, rgba(WHITE, 0.03));
+    sheen.addColorStop(0.32, rgba(WHITE, 0.09));
+    sheen.addColorStop(0.4, rgba(WHITE, 0));
+    sheen.addColorStop(1, rgba(WHITE, 0));
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, TABLE.width, TABLE.height);
+    ctx.restore();
   };
 
   // ---------- HUD and overlays ----------
@@ -1055,13 +1198,14 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     const pulse = full ? 0.5 + 0.5 * Math.sin(now / 120) : 0;
     ctx.fillStyle = full ? theme.accent : rgba(theme.text, 0.75);
     if (full) ctx.globalAlpha = 0.6 + 0.4 * pulse;
-    text(full ? 'MAGIC! HOLD SPACE' : 'MAGIC', right, 44, 10, 'right', '800');
+    const flying = world.bullets.length > 0;
+    text(flying ? 'MAGIC IN FLIGHT' : full ? 'MAGIC! HOLD SPACE' : 'MAGIC', right, 44, 10, 'right', '800');
     ctx.globalAlpha = 1;
     bar(right - 150, 52, 150, 8, charge.value / charge.threshold, [mix(theme.accent, WHITE, 0.5), theme.accent], pulse);
 
     for (let i = 0; i < Math.max(0, game.ballsLeft); i++) {
-      const bx = right - 70 - 8 - i * 17;
-      const by = 44;
+      const bx = right - 6 - i * 17;
+      const by = 30;
       const g = ctx.createRadialGradient(bx - 2, by - 2, 0.5, bx, by, 6);
       g.addColorStop(0, WHITE);
       g.addColorStop(1, '#c9c2de');
@@ -1123,6 +1267,20 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     const best = game.highScore.toLocaleString('en-US');
     const newBest = game.score > game.bestBefore;
 
+    if (world.aim.active && (game.status === 'playing' || game.status === 'ready')) {
+      // Time stands still while aiming: dim the table and say so.
+      ctx.fillStyle = rgba(theme.outline, 0.1);
+      ctx.fillRect(0, 0, TABLE.width, TABLE.height);
+      ctx.fillStyle = rgba(WHITE, 0.92);
+      ctx.beginPath();
+      ctx.roundRect(TABLE.centerX - 195, 600, 390, 30, 15);
+      ctx.fill();
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = theme.text;
+      text('Paused to aim · ← → to turn · release Space to fire', TABLE.centerX, 615, 13, 'center', '800');
+    }
     if (transition && game.status !== 'paused') {
       const next = LEVELS[transition.toLevel]!;
       const k = 1 - (transition.untilMs - world.time) / TRANSITION_MS;
@@ -1228,6 +1386,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     drawBullets(world, now);
     if (!world.ball.isStatic) drawBall(world, now);
     drawEffects();
+    drawGlass();
     drawOverlays(world, now);
   };
 }

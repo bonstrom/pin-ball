@@ -44,7 +44,8 @@ level. On the last level a final target appears instead. Hitting it wins the gam
   the target as a progress bar, total score, high score, balls left and the charge meter.
 - High score = best total score, kept in `localStorage` (same key `pinball.highScore` is fine).
 - The charge meter fills from ball hits as before. Use the **multiplied** points so it fills
-  faster on later levels. It keeps its value across level changes.
+  faster on later levels. ~~It keeps its value across level changes.~~ Changed in Phase 6:
+  it starts empty on every level, and only one shot can exist at a time.
 
 **Castle door (levels 1–5)**
 - Top centre of the dome, drawn as a closed castle doorway in the pony's palette.
@@ -462,6 +463,69 @@ _(Partial; finish after the playtest.)_
   `npm run build` OK; `grep "Pony Pinball" README.md index.html` matches both. A browser
   session with key presses (audio unlocked) showed no console exceptions. Sound can't be heard
   headless, so the user needs to listen.
+
+## Phase 6: Playtest feedback: calm aiming, one shot, depth
+Status: Complete (pending the user's next playtest)
+
+User feedback 2026-12-07: "It plays nicely." Requested: pause the game while aiming; allow only
+one shot and start with none; give the visuals some depth. Clarified with the user:
+- **One shot = one at a time**: the meter fills as before, but you can hold at most one
+  shot, and only one sparkle can be on the table. The meter doesn't fill while a sparkle is in
+  flight. The meter starts **empty at every game and every level** (replaces the earlier
+  "charge keeps its value across level changes").
+- **Depth = "raised and lit"**: one light from the top-left. Walls, flippers, slingshots and
+  targets get bevels and cast shadows; bumpers become shiny domes on bases; the ball gets a
+  contact shadow; lanes and rollovers look carved into the table; a faint glass reflection
+  over the table. No parallax and no perspective tilt.
+
+- [x] While aiming (Space held with a full meter) the simulation is frozen: no physics, no
+      `world.time`, flippers ignored. Only the aim arrow turns. Releasing Space fires and play
+      resumes in the same frame. The HUD/aim shows that the game is paused for aiming.
+- [x] Charge can't fill while a bullet is in flight (`ScoreContext.chargeLocked`); firing
+      requires no bullet in flight; `buildLevel()` empties the meter.
+- [x] Renderer depth: cast shadows for walls/slingshots/targets/bumpers/flippers/castle;
+      bevel highlights; dome bumpers with bases; ball contact shadow; inset rollovers and
+      plunger lane; inner shadow along the outer walls; glass sheen.
+- [x] Tests: frozen while aiming (ball position and time unchanged, aim still rotates); no
+      second shot while one is flying; no charge while flying; meter empty after a level
+      change; existing tests still pass.
+
+### Verification Plan
+- `npx tsc --noEmit`, `npm test`, `npm run build` → pass.
+- Browser screenshots of several levels via the DevTools driver (scratchpad `cdp.mjs`):
+  depth visible, nothing unreadable; an aiming screenshot while frozen.
+- User playtest.
+- Commit: `Freeze while aiming, one shot at a time, raised-and-lit visuals`.
+
+### Phase Summary
+- **Aim freeze** (`World.step`): when `aim.active`, holding Space only turns the aim and
+  returns before physics, so time, ball, flippers and plunger are frozen. Releasing fires and
+  that same frame continues normally. Flippers are no longer forced down on the release frame.
+- **One shot at a time**: `World.canFire` = meter full && no bullet in flight; `pressSpace`
+  uses it. `ScoreContext.chargeLocked` (set while a bullet flies) stops ball hits filling the
+  meter. `buildLevel()` sets `charge.value = 0` (covers new game, level change and
+  `jumpToLevel`); the separate reset in `restart()` was removed.
+- **Raised-and-lit renderer**: `dropShadow(ctx, height)` (shadow offset down-right, blur by
+  height; `glow`/`noGlow` now reset the offsets). Walls cast shadows and get a lit upper-left
+  band and a shaded lower-right band inside the stroke. The floor darkens towards the rim, and
+  the plunger lane is sunk with the lane wall's shadow. Slingshots are raised blocks with a
+  gradient. Rollovers are carved cups. Bumpers are a base ring with studs plus a glossy dome
+  (specular + rim light) that presses down when hit. Targets are blocks with a visible side
+  face. Flippers have a shadow, shaded underside and a rivet pivot. The ball has a contact +
+  cast shadow and a reflected table colour. Castle towers are shaded and cast shadows. A
+  glass sheen (`drawGlass`, clipped to the stored `fieldPath`) sits over the table.
+- HUD: the balls moved to their own row under BEST; the magic label says `MAGIC IN FLIGHT`
+  while a sparkle flies. While aiming the table dims and shows "Paused to aim · ← → to turn ·
+  release Space to fire".
+- Dev URL setting `&magic=full` (fills the meter after any `level=` jump). README updated
+  (controls, magic-shot rules, dev setting).
+- Note: the user had their own `npm run dev` on port 5173, and Vite 8 refuses a second dev
+  server for the same project (command lock). Screenshots were taken read-only against the
+  user's server instead.
+- Verification: `npx tsc --noEmit` clean; `npm test` → 127 passed + 1 skipped (new: freeze
+  while aiming, one shot at a time and no charging in flight, empty meter on level change);
+  `npm run build` OK. Screenshots of Fluttershy, Rarity aiming/fired and Rainbow Dash aiming
+  checked by eye; no console exceptions.
 
 ## Final Recap
 _(write when all phases complete: summary of the entire piece of work)_

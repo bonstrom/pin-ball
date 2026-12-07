@@ -8,6 +8,8 @@ export type ScoreKind = keyof typeof POINTS;
 export interface ScoreContext {
   game: GameState;
   charge: Charge;
+  /** The meter is not filled (a shot is in flight). */
+  chargeLocked?: boolean;
 }
 
 /**
@@ -16,7 +18,7 @@ export interface ScoreContext {
  */
 export function award(ctx: ScoreContext, source: Source, kind: ScoreKind): ScoreResult {
   const result = addScore(ctx.game, POINTS[kind]);
-  if (source === 'ball') addCharge(ctx.charge, result.points);
+  if (source === 'ball' && !ctx.chargeLocked) addCharge(ctx.charge, result.points);
   return result;
 }
 

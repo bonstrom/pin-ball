@@ -20,7 +20,7 @@ Other scripts: `npm test` (rules, physics, table, renderer and sound checks), `n
 | ----- | ------------------------------------------------------------- |
 | ← / → | Left / right flipper                                          |
 | ↓     | Hold to pull the plunger, release to launch                   |
-| Space | With a full magic meter: hold to aim (← / →), release to fire |
+| Space | With a full magic meter: hold to pause and aim (← / →), release to fire |
 | P     | Pause / resume                                                |
 | Enter | New game after game over or a win                             |
 
@@ -52,8 +52,11 @@ Each pony has her own table layout, colours and symbol.
 - **Final star:** on Twilight's level, reaching the target summons a star under the castle.
   Hit it with the ball (after it has touched a flipper) to win the game.
 - **Magic shot:** points scored by the ball fill the magic meter (full at 1000). A full meter
-  fires one sparkle: it scores like the ball and can push the ball around, passes through the
-  flippers, but can't use the door or hit the star.
+  gives one shot. Hold Space and **the game pauses** while you turn the aim with ← / →, then
+  release to fire. The sparkle scores like the ball and can push the ball around, passes
+  through the flippers, but can't use the door or hit the star. Only one sparkle at a time:
+  the meter doesn't fill while it's flying. Every game and every level starts with an empty
+  meter.
 
 ## Tuning and development
 
@@ -61,7 +64,7 @@ Each pony has her own table layout, colours and symbol.
 - Table layouts: `src/layouts.ts` (the shared frame and door are in `src/table.ts`).
 - Point values, speeds and forces: `src/config.ts`. Sounds: `src/sound.ts`.
 - On the dev server only, URL settings help with testing: `?level=N` starts on level N (1–6);
-  `&door=open` opens the door; `&score=N` sets the score; `&demo=won|over|transition|paused`
+  `&door=open` opens the door; `&magic=full` fills the magic meter; `&score=N` sets the score; `&demo=won|over|transition|paused`
   shows that screen. `score` and `demo` skip the game rules, so use them only to look at
   screens.
 - `AUTOPLAY=1 MINUTES=6 npx vitest run src/autoplay.test.ts --silent=false` runs a simple bot on

@@ -112,6 +112,11 @@ export class World {
     return (this.ball.collisionFilter.mask! & CATEGORY.GATE) !== 0;
   }
 
+  /** A shot is ready: the meter is full and no sparkle is on the table. */
+  get canFire(): boolean {
+    return isFull(this.charge) && this.bullets.length === 0;
+  }
+
   /** The ball can pass the door (never true on the final level). */
   get doorPassable(): boolean {
     return (this.ball.collisionFilter.mask! & CATEGORY.DOOR) === 0;
@@ -123,7 +128,6 @@ export class World {
 
   restart(): void {
     if (!restart(this.game)) return;
-    this.charge.value = 0;
     this.buildLevel();
   }
 
@@ -151,6 +155,8 @@ export class World {
     this.table = createTable(LAYOUTS[this.game.level]!);
     Composite.add(this.engine.world, this.table.bodies);
     this.banks = this.table.bankSizes.map(createTargetBank);
+    // Every level starts without a shot.
+    this.charge.value = 0;
     this.bankResetAt = this.banks.map(() => null);
     this.aim.active = false;
     for (const bullet of [...this.bullets]) this.removeBullet(bullet);
@@ -170,15 +176,21 @@ export class World {
     const over = this.game.status === 'gameOver' || this.game.status === 'won';
     const input = over || this.transition ? NO_CONTROLS : controls;
 
-    if (input.spacePressed) pressSpace(this.aim, isFull(this.charge));
-    const aiming = this.aim.active;
-    if (aiming) rotateAim(this.aim, Number(input.right) - Number(input.left), dt);
-    const flipLeft = !aiming && input.left;
-    const flipRight = !aiming && input.right;
+    // One shot at a time: a full meter and no sparkle already on the table.
+    if (input.spacePressed) pressSpace(this.aim, this.canFire);
+    if (this.aim.active) {
+      // The game stands still while aiming; only the arrow turns. Releasing Space fires and resumes.
+      if (input.space) {
+        rotateAim(this.aim, Number(input.right) - Number(input.left), dt);
+        return;
+      }
+      this.fire();
+    }
+    const flipLeft = input.left;
+    const flipRight = input.right;
     if ((flipLeft && !this.flipperHeld.left) || (flipRight && !this.flipperHeld.right)) this.events.push('paddle');
     this.flipperHeld = { left: flipLeft, right: flipRight };
-    if (aiming && !input.space) this.fire();
-    if (!aiming) this.updatePlunger(input.down);
+    this.updatePlunger(input.down);
 
     const subMs = PHYSICS.stepMs / PHYSICS.substeps;
     for (let i = 0; i < PHYSICS.substeps; i++) {
@@ -329,7 +341,8 @@ export class World {
     const source: Source = mover.label === 'ball' ? 'ball' : 'bullet';
     const [kind, id] = other.label.split(':');
     const index = Number(id);
-    const ctx = { game: this.game, charge: this.charge };
+    // The meter doesn't fill while a sparkle is in flight.
+    const ctx = { game: this.game, charge: this.charge, chargeLocked: this.bullets.length > 0 };
 
     if (kind === 'paddle') {
       if (source === 'ball') this.ballFlipped = true;

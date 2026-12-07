@@ -116,6 +116,55 @@ describe('world', () => {
     expect(world.bullets[0]!.body.velocity.x).toBeGreaterThan(0);
   });
 
+  it('freezes the game while aiming; releasing Space fires and play resumes', () => {
+    const world = new World();
+    world.game.status = 'playing';
+    placeBall(world, 300, 400, 3, 2);
+    world.charge.value = CHARGE_THRESHOLD;
+    run(world, 1, { space: true, spacePressed: true });
+    const ball = { ...world.ball.position };
+    const time = world.time;
+    run(world, 40, { space: true, left: true, down: true });
+    expect(world.aim.active).toBe(true);
+    expect(world.ball.position).toEqual(ball);
+    expect(world.time).toBe(time);
+    expect(world.aim.angle).toBeLessThan(0);
+    expect(world.plungerPower).toBe(0);
+    run(world, 1);
+    expect(world.bullets).toHaveLength(1);
+    expect(world.time).toBeGreaterThan(time);
+    expect(world.ball.position).not.toEqual(ball);
+  });
+
+  it('allows one shot at a time: no second shot and no charging while a sparkle flies', () => {
+    const world = new World();
+    world.game.status = 'playing';
+    fire(world);
+    expect(world.bullets).toHaveLength(1);
+    // Even a full meter can't fire while the first sparkle is on the table.
+    world.charge.value = CHARGE_THRESHOLD;
+    expect(world.canFire).toBe(false);
+    run(world, 1, { space: true, spacePressed: true });
+    expect(world.aim.active).toBe(false);
+    run(world, 1);
+    expect(world.bullets).toHaveLength(1);
+
+    // Ball hits while the sparkle flies don't fill the meter.
+    world.charge.value = 0;
+    const bumper = world.table.bumpers[0]!;
+    placeBall(world, bumper.x, bumper.y - bumper.r - 15, 0, 3);
+    run(world, 20);
+    expect(world.game.score).toBeGreaterThan(0);
+    expect(world.charge.value).toBe(0);
+  });
+
+  it('every level starts with an empty meter', () => {
+    const world = new World();
+    world.charge.value = CHARGE_THRESHOLD;
+    world.jumpToLevel(2);
+    expect(world.charge.value).toBe(0);
+  });
+
   it('ignores Space when the meter is not full', () => {
     const world = new World();
     run(world, 1, { space: true, spacePressed: true });

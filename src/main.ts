@@ -26,7 +26,7 @@ const world = new World(loadHighScore());
 
 // Dev only, for testing and screenshots:
 //   ?level=N (1-6) starts on that level;  &score=N sets the score;  &door=open opens the door;
-//   &demo=won|over|transition|paused shows that screen.
+//   &magic=full fills the magic meter;  &demo=won|over|transition|paused shows that screen.
 if (import.meta.env.DEV) {
   const params = new URLSearchParams(location.search);
   const level = Number(params.get('level'));
@@ -34,6 +34,7 @@ if (import.meta.env.DEV) {
   const score = Number(params.get('score'));
   if (score > 0) world.game.score = world.game.levelScore = score;
   if (params.get('door') === 'open') world.forceDoorOpen();
+  if (params.get('magic') === 'full') world.charge.value = world.charge.threshold;
   const demo = params.get('demo');
   if (demo === 'won') win(world.game);
   else if (demo === 'over') world.game.status = 'gameOver';
