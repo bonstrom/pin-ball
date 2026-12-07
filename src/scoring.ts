@@ -1,6 +1,6 @@
 import { addCharge, type Charge } from './charge';
 import { POINTS } from './config';
-import { addScore, type GameState } from './game-state';
+import { addScore, type GameState, type ScoreResult } from './game-state';
 
 export type Source = 'ball' | 'bullet';
 export type ScoreKind = keyof typeof POINTS;
@@ -10,11 +10,14 @@ export interface ScoreContext {
   charge: Charge;
 }
 
-/** Adds points for a hit. Only the ball fills the charge meter. */
-export function award(ctx: ScoreContext, source: Source, kind: ScoreKind): void {
-  if (ctx.game.status === 'gameOver') return;
-  addScore(ctx.game, POINTS[kind]);
-  if (source === 'ball') addCharge(ctx.charge, POINTS[kind]);
+/**
+ * Adds points for a hit, multiplied by the level multiplier. Only the ball fills the charge meter
+ * (with the multiplied points). Reports whether this hit opened the door.
+ */
+export function award(ctx: ScoreContext, source: Source, kind: ScoreKind): ScoreResult {
+  const result = addScore(ctx.game, POINTS[kind]);
+  if (source === 'ball') addCharge(ctx.charge, result.points);
+  return result;
 }
 
 /** Which drop targets are knocked down. */
@@ -43,11 +46,11 @@ export function hitTarget(
   bank: TargetBank,
   source: Source,
   index: number,
-): { scored: boolean; completed: boolean } {
-  if (bank.down[index]) return { scored: false, completed: false };
+): { scored: boolean; completed: boolean; doorOpened: boolean } {
+  if (bank.down[index]) return { scored: false, completed: false, doorOpened: false };
   bank.down[index] = true;
-  award(ctx, source, 'target');
+  let doorOpened = award(ctx, source, 'target').doorOpened;
   const completed = isBankComplete(bank);
-  if (completed) award(ctx, source, 'bankBonus');
-  return { scored: true, completed };
+  if (completed) doorOpened = award(ctx, source, 'bankBonus').doorOpened || doorOpened;
+  return { scored: true, completed, doorOpened };
 }

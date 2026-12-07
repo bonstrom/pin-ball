@@ -1,0 +1,325 @@
+# Pony Pinball: Themed Levels with a Score Gate
+
+Turn Neon Pinball into a pony-themed pinball game with six levels, one per Mane 6 pony.
+Each level has its own table layout, look and score multiplier. Reaching a level's score
+target opens a castle door at the top centre. Sending the ball through it loads the next
+level. On the last level a final target appears instead. Hitting it wins the game.
+
+## Agreed Design (source of truth, confirmed with user 2026-12-07)
+
+**Levels, in order** (multiplier = level number):
+
+| # | Pony | Multiplier | Level target (multiplied points, tunable) | Theme ideas for the table |
+|---|---|---|---|---|
+| 1 | Fluttershy | ×1 | 5,000 | Open, gentle layout; butterflies; soft yellow/pink |
+| 2 | Applejack | ×2 | 12,000 | Apple-tree bumper cluster; apples; orange/green/red |
+| 3 | Pinkie Pie | ×3 | 21,000 | Balloon bumpers; party look; pink/blue/yellow |
+| 4 | Rarity | ×4 | 32,000 | Diamond drop targets; white/purple/blue |
+| 5 | Rainbow Dash | ×5 | 45,000 | Fast lanes and orbits; rainbow bolt; sky blue + rainbow |
+| 6 | Twilight Sparkle | ×6 | 60,000 (shows the final target) | Star targets; magic; lavender/purple/pink |
+
+**Art and style**
+- Everything is drawn in code as **original** pony-inspired vector art: colours, coat and mane
+  gradients, and each pony's cutie-mark-style symbol (butterflies, apples, balloons, diamonds,
+  rainbow bolt, star). Don't copy, download or trace official artwork. No image files.
+- The dark neon look is replaced by a **pastel, soft-glow** style: a light pastel table in the
+  current pony's palette, soft glows, sparkles and hearts, rounded friendly fonts. Keep the
+  existing polish (static backdrop cache, particles, popups, flashes, trails).
+- The game is renamed to **Pony Pinball** (window title, HUD, README).
+
+**Tables**
+- Each level has its **own layout**, designed by the agent around the pony (see table above).
+- Shared on every table: outer frame and dome, flippers, plunger lane and its one-way gate,
+  inlane/outlane guides, drain, and the castle-door spot at the top centre of the dome.
+- Everything else varies per level: number and position of bumpers, slingshots, drop-target
+  banks, rollovers, extra walls and lanes.
+- Point values per element type stay as in `POINTS` (bumper 100, etc.) and are multiplied by the
+  level multiplier.
+
+**Scoring and HUD**
+- Every scoring hit (ball or bullet) awards `POINTS[kind] × level`.
+- The game tracks **level points** (counted from 0 on each level; they open the door) and the
+  **total score** (sum over all levels).
+- The HUD shows the pony name and level (e.g. "Level 3 · Pinkie Pie ×3"), level points against
+  the target as a progress bar, total score, high score, balls left and the charge meter.
+- High score = best total score, kept in `localStorage` (same key `pinball.highScore` is fine).
+- The charge meter fills from ball hits as before. Use the **multiplied** points so it fills
+  faster on later levels. It keeps its value across level changes.
+
+**Castle door (levels 1–5)**
+- Top centre of the dome, drawn as a closed castle doorway in the pony's palette.
+- Closed: a solid wall plugs the gap.
+- Opens (blocker removed, glow and animation, jingle) when level points ≥ level target.
+- Stays open until the **ball** goes through. Bullets never use it: the blocker stays solid for
+  bullets, or bullets bounce off a bullet-only wall there.
+- Ball through the door → a short transition (~2 s, with the next pony's name and symbol) →
+  next table loads → ball waits on the plunger in `ready` status.
+- On level change: remove bullets in flight, clear flashes and cooldowns, keep balls left,
+  charge and total score, reset level points to 0.
+
+**Final level (Twilight, level 6)**
+- No door. When level points ≥ 60,000, a **final target** (star-shaped, glowing) appears at the
+  door spot.
+- When the ball hits it (bullets don't count), the game stops with status `won`. A
+  congratulations screen shows the total score and high score (and "New high score!" if it is
+  one). Enter starts a new game at level 1.
+
+**Balls and game over**
+- 3 balls for the whole game. Draining keeps you on the same level.
+- Game over shows the total score and high score. Enter restarts at level 1 (Fluttershy).
+
+**Bullet**
+- Same mechanics as now (aim with Space + arrows, fire on release). Drawn as a magic sparkle in
+  the current pony's accent colour. Scores multiplied points. Can't open or enter the door, and
+  can't hit the final target.
+
+**Sound**
+- Keep code-generated WebAudio effects but make them cuter (chimes, sparkles, bells).
+- Add multi-note jingles for `doorOpen`, `levelUp` and `victory`. No music.
+
+**Dev and testing**
+- Dev-only URL setting `?level=N` (1–6) starts the game on level N. Only active when
+  `import.meta.env.DEV` is true.
+- Unit tests for level rules. Headless physics tests on all six tables.
+
+**Git**
+- Work on a new branch `pony-theme` (create it from the current HEAD `d5748fb` before
+  Phase 1). Commit after each phase passes verification. Don't push.
+- Stay inside the WSL Linux filesystem; never touch `/mnt/c` (user rule; pass it on to
+  subagents).
+
+**Out of scope**: music, image assets, mobile/touch controls, hosting, changing the controls.
+
+## Codebase Notes (as of d5748fb)
+- `src/config.ts`: all constants (`TABLE`, `PHYSICS`, `FLIPPER`, `PLUNGER`, `KICK`, `POINTS`,
+  `AIM`, `BULLET`).
+- `src/table.ts`: `createTable()` builds a single hard-coded layout. Its `gate` is the
+  **plunger-lane one-way gate**. Call the new level exit the **door** to avoid a name clash.
+  Collision categories are in `CATEGORY`. The dome is an ellipse (cx 300, cy 230, rx 280,
+  ry 210), so its top is at y ≈ 20.
+- `src/world.ts`: `World` owns the Matter engine, table, flippers, ball, bullets and game state.
+  Body labels like `bumper:0` route hits in `handleHit`.
+- `src/game-state.ts`: status `ready | playing | paused | gameOver`, plus score, highScore and
+  ballsLeft.
+- `src/scoring.ts`: `award()` adds `POINTS[kind]` to the score and charge.
+- `src/render.ts` (~940 lines): canvas renderer. The static backdrop is cached per resize; live
+  pieces are drawn each frame. The `COLOR` constant holds the neon palette.
+- `src/sound.ts`: one-oscillator sweeps keyed by `GameEvent`.
+- Tests: `npm test` (vitest). `src/world.test.ts` has headless physics helpers (`run`,
+  `launchBall`, `placeBall`, `fire`) that hard-code current layout coordinates.
+
+## For Future Agents
+As work proceeds: mark checkboxes `- [x]` as items complete; when a phase is done,
+set its status to `Complete` and write its **Phase Summary** (what was done, key
+decisions, anything needed to continue with zero context); run the phase's
+**Verification Plan** and record the result before moving on. When all phases are
+done, fill in **Final Recap** and **Deployment Plan**.
+
+## Phase 1: Level rules (pure logic)
+Status: Complete
+
+- [x] `git switch -c pony-theme` from `d5748fb` (or the current HEAD if it has moved and the
+      user agrees).
+- [x] Add `src/levels.ts`: a `LEVELS` array of
+      `{ id, pony, multiplier, target, palette: { ...named colours }, symbol: 'butterfly' | 'apple' | 'balloon' | 'diamond' | 'bolt' | 'star' }`
+      in the order above. Mark the last level `final: true`. Put targets in
+      `config.ts` as `LEVEL_TARGETS` (or keep them in `LEVELS`, but in one place).
+- [x] Extend `GameState` in `src/game-state.ts`: `level` (0-based index), `levelScore`,
+      `doorOpen: boolean`, and a new status `'won'`. Keep `score` as the total score.
+- [x] `addScore(state, basePoints)` multiplies by the current level multiplier and adds to both
+      `score` and `levelScore`. It sets `doorOpen = true` once `levelScore >= target` and
+      returns whether the door just opened. No scoring in `gameOver` or `won`.
+- [x] Add `advanceLevel(state)`: level+1, levelScore 0, doorOpen false, status `ready`. Keep
+      score and ballsLeft. Do nothing on the final level.
+- [x] Add `win(state)`: status `won`, update the high score. `restart()` accepts `gameOver` and
+      `won`, and resets to level 0.
+- [x] `togglePause` ignores `won` like it ignores `gameOver`. `drain` does nothing in `won`.
+- [x] Update `scoring.ts`: `award()` uses the multiplied points for score and charge, and
+      reports door-opened so `World` can emit a `doorOpen` event.
+- [x] Update `game-state.test.ts` and `scoring.test.ts`. Add `levels.test.ts` covering:
+      multiplier per level; door opens exactly at the target; levelScore resets but total
+      persists after `advanceLevel`; `advanceLevel` does nothing on the final level; `win` sets
+      status and high score; restart from `won` goes back to level 0 with 3 balls; no scoring
+      after `won`.
+
+### Verification Plan
+- `npm test` → all tests pass, including the new level tests.
+- `npx tsc --noEmit` → no errors.
+- Commit: `Add level rules: multiplier, level score, door state, win`.
+
+### Phase Summary
+- Branch `pony-theme` created from `d5748fb`.
+- `src/levels.ts`: `LEVELS` (pony, multiplier, target, palette {coat, mane[], accent, light,
+  dark}, symbol, final) and `FINAL_LEVEL`. **Targets live only in `LEVELS`** (not in
+  `config.ts`); this is the one place to tune them.
+- `src/game-state.ts`: new fields `level`, `levelScore`, `doorOpen`; status `'won'`.
+  `addScore(state, basePoints)` returns `{ points, doorOpened }` (points = multiplied).
+  New `advanceLevel(state)` (returns false on the final level or when over) and `win(state)`.
+  `restart`, `togglePause` and `drain` treat `won` like `gameOver`.
+- `src/scoring.ts`: `award()` returns the `ScoreResult`; charge gets multiplied points (ball
+  only). `hitTarget()` also returns `doorOpened` (true if either the target or the bank bonus
+  opened it).
+- `World` does not use the new return values yet. Emitting `doorOpen` and freezing input on
+  `won` are Phase 2 work. The renderer still shows only the total score.
+- Verification: `npm test` → 6 files, 52 tests pass (new `src/levels.test.ts`);
+  `npx tsc --noEmit` → clean.
+
+## Phase 2: Data-driven tables, door and level switching
+Status: Not started
+
+- [ ] Refactor `src/table.ts` into `createFrame()` (shared parts: outer walls and dome with a
+      gap at the top centre for the door, plunger lane, plunger-lane gate, inlane/outlane
+      guides, plunger face, drain) and `createTable(layout: Layout)`. `Layout` describes
+      bumpers, slingshots, target banks, rollovers and extra walls/lanes.
+- [ ] Port the current layout to a `Layout` object so the game still plays exactly as before
+      (it becomes the starting point for the per-pony layouts in Phase 3).
+- [ ] Door pieces in the frame:
+  - `door` blocker: a static body plugging the gap, label `door`.
+  - `doorSensor`: a sensor just outside the gap, label `door-sensor`.
+  - Add `CATEGORY.DOOR`. When the door opens, remove `DOOR` from the ball's mask so the ball
+    passes, but keep it in bullet masks so bullets still bounce.
+- [ ] Support several target banks per table: `TargetBank` per bank, labels like
+      `target:<bank>:<i>`, and per-bank reset timers in `World`.
+- [ ] `World.loadLevel(index)`: remove all table bodies from the engine, build the table from
+      `LAYOUTS[index]`, add it, clear bullets/flashes/cooldowns/bank timers, close the door,
+      and respawn the ball on the plunger. Flippers stay.
+- [ ] Ball touches `door-sensor` while the door is open → emit `levelUp`, start a transition
+      (`World.transition = { toLevel, untilMs }`, ~2000 ms). During it, freeze the ball
+      (static, hidden) and ignore controls. Then `advanceLevel` + `loadLevel`.
+- [ ] Final level: the door blocker stays closed. When `doorOpen` becomes true, add a
+      `final-target` body (static, round/star-ish hitbox) just inside the door spot. A ball hit
+      → `win()`, emit `victory`, park the ball. Bullet hits on it do nothing (no points; they
+      just bounce).
+- [ ] `World.restart()` works from `won` as well, and loads level 0.
+- [ ] Dev-only `?level=N` in `main.ts` (guarded by `import.meta.env.DEV`): calls
+      `world.loadLevel(N-1)` and sets `game.level` after construction.
+- [ ] Extend `GameEvent` with `doorOpen`, `levelUp`, `victory` (sound map entries can be
+      placeholders until Phase 5).
+- [ ] Update `world.test.ts` helpers so they don't hard-code a single layout where avoidable.
+      Add tests:
+  - the door blocks the ball while closed (ball placed below the gap moving up bounces back);
+  - setting levelScore to the target opens the door, and a ball fired up through the gap
+    triggers the level change after the transition (level 1→2, ball back on the plunger,
+    `ready`, total score kept);
+  - a bullet can't pass the open door;
+  - on the final level, reaching the target adds the final target; a ball hit gives status
+    `won`; a bullet hit does not;
+  - `restart()` after `won` → level 0, 3 balls, score 0.
+
+### Verification Plan
+- `npm test` → all pass (old physics tests still pass on the ported layout, or have been
+  updated deliberately with the reason noted here).
+- `npx tsc --noEmit` → no errors.
+- `npm run build` → succeeds.
+- Commit: `Data-driven tables, castle door and level switching`.
+
+### Phase Summary
+_(write when phase completes)_
+
+## Phase 3: Six pony table layouts
+Status: Not started
+
+- [ ] Add `src/layouts.ts` with `LAYOUTS[6]` designed around each pony (ideas in the design
+      table). Rules for every layout:
+  - nothing overlaps the shared frame, the flipper sweep area (y > ~640 between the guides),
+    the plunger lane, or a clear channel below the door gap;
+  - the door gap can be reached by a ball shot from a flipper or bounced off a bumper (leave a
+    clear upward path to the top centre);
+  - no pocket where a ball can come to rest (slanted tops, no flat ledges, gaps either
+    ≥ 2.5× ball diameter or < ball diameter);
+  - difficulty roughly rises with the level (e.g. narrower door approach, faster lanes on
+    Rainbow Dash).
+- [ ] Each layout records cosmetic hints the renderer will use (e.g. bumper style
+      `'flower' | 'apple' | 'balloon' | 'gem' | 'cloud' | 'star'`).
+- [ ] Headless tests in `src/layouts.test.ts`, looped over all six layouts:
+  - **No resting spots**: drop the ball from a grid of ~40 start points across the playfield
+    with flippers down; after 15 s simulated each ball has drained or is still moving (speed
+    > 0.05) — none stuck above the flippers.
+  - **Door reachable**: with the door open, a scripted sweep of launches (plunger power ×
+    flipper timing, or ball placed on a flipper and flipped at several timings) gets the ball
+    through the door sensor in at least one attempt.
+  - **Plunger launch**: a full-power launch reaches the playfield (ball left of the lane wall
+    within 3 s).
+  - The body count and label routing work (every `bumper:*`, `slingshot:*`, `target:*:*`,
+    `rollover:*` label scores when hit).
+
+### Verification Plan
+- `npm test` → all pass for all six layouts.
+- `npx tsc --noEmit` → no errors.
+- Commit: `Add six pony table layouts`.
+
+### Phase Summary
+_(write when phase completes)_
+
+## Phase 4: Pastel pony renderer
+Status: Not started
+
+- [ ] Replace the neon `COLOR` constant with a per-level theme from `LEVELS[level].palette`.
+      Rebuild the cached backdrop whenever the level changes (as well as on resize).
+- [ ] Backdrop: pastel gradient playfield in the pony's colours, soft clouds/sparkles/hearts,
+      the pony's symbol as large faint centre art, themed wall colours, rounded friendly font
+      (system stack, e.g. `"Trebuchet MS", "Comic Sans MS", "Segoe UI Rounded", system-ui`).
+- [ ] Draw the symbols in code as small reusable path functions: `butterfly`, `apple`,
+      `balloon`, `diamond`, `bolt` (rainbow lightning), `star` (six-point/sparkle). Use them on
+      bumper caps, targets, popups and particles.
+- [ ] Bumpers, slingshots, targets and rollovers styled from the layout's cosmetic hints and
+      palette. Keep the lit/flash animations.
+- [ ] Castle door: arched doorway with turrets in palette colours. Closed: wooden door with a
+      heart lock. Open: doors swing (animated over ~0.6 s), with a glowing interior and
+      sparkles drawn in. Final level: the glowing star target in place of the door once the
+      target is reached, plus a hint beforehand ("Reach 60,000 to summon the star").
+- [ ] Ball: pearly white with a soft pastel shine. Bullet: magic sparkle in the accent colour
+      with a twinkling trail.
+- [ ] HUD: "Level N · Pony ×N", level-progress bar to the target (with a heart or symbol
+      marker; flashes "DOOR OPEN!" when ready), total score, high score, balls left, charge
+      meter re-styled.
+- [ ] Overlays: level transition (pony name, symbol, "×N points!"), paused, game over, ready
+      hint, and the **victory** screen ("Congratulations!", total score, high score,
+      "New high score!" if set, "Press Enter to play again").
+- [ ] Rename to Pony Pinball in `index.html` `<title>` and any in-game logo text.
+- [ ] Headless smoke test: render one frame per level, plus the transition, victory and game
+      over states, into a mocked/stub 2D context (or an `OffscreenCanvas` polyfill, if one is
+      already available) without throwing. If neither is practical, skip it and note that
+      here.
+
+### Verification Plan
+- `npm test` and `npx tsc --noEmit` → pass.
+- `npm run build` → succeeds.
+- Start `npm run dev` in the background and `curl -s localhost:5173 | grep -i "Pony Pinball"`
+  → matches. Check `?level=1` … `?level=6` load without console errors, if a browser tool is
+  available; otherwise ask the user for a quick visual playtest of each level and record the
+  feedback here.
+- Commit: `Pastel pony renderer, castle door, HUD and overlays`.
+
+### Phase Summary
+_(write when phase completes)_
+
+## Phase 5: Sounds, docs and tuning
+Status: Not started
+
+- [ ] `src/sound.ts`: support multi-note sounds (a list of `[freq, start, duration, type]`
+      notes). Re-voice the existing events as cuter chimes. Add jingles: `doorOpen` (rising
+      arpeggio), `levelUp` (short fanfare), `victory` (longer fanfare).
+- [ ] Update `README.md`: name, levels and ponies, multiplier, door and final-target rules,
+      HUD, the `?level=N` dev setting, where to tune targets (`levels.ts` / `config.ts`) and
+      layouts (`layouts.ts`).
+- [ ] Tuning pass: run a headless "autoplay" estimate if useful (random flips over N simulated
+      minutes per layout, recording points per minute) to check that targets are reachable in
+      a reasonable time (roughly 2–5 minutes of play per level). Adjust `LEVEL_TARGETS` and
+      record the numbers here.
+- [ ] Ask the user to playtest all six levels and the victory screen. Apply their feedback.
+
+### Verification Plan
+- `npm test`, `npx tsc --noEmit`, `npm run build` → all pass.
+- `grep -n "Pony Pinball" README.md index.html` → matches in both.
+- User playtest feedback recorded here, with any changes made.
+- Commit: `Pony sounds, README and tuning`.
+
+### Phase Summary
+_(write when phase completes)_
+
+## Final Recap
+_(write when all phases complete: summary of the entire piece of work)_
+
+## Deployment Plan
+_(write when all phases complete: step-by-step deployment instructions)_
