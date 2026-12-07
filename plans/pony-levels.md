@@ -552,13 +552,16 @@ Neon Pinball became **Pony Pinball** on branch `pony-theme` (7 commits on top of
   hard.
 
 ## Deployment Plan
-Local play only (hosting was out of scope); nothing is pushed.
-1. `git switch pony-theme` (or merge it into `main` when happy: `git switch main && git merge
-   --ff-only pony-theme`).
-2. `npm install` (if `node_modules` is missing).
-3. Check: `npx tsc --noEmit && npm test && npm run build`. All pass (1 test skipped by design).
-4. Play: `npm run dev` and open the printed URL, or `npx vite preview` to serve the built
-   `dist/`. `dist/` is a static site and can be copied to any static web host if that's ever
-   wanted.
-5. Dev-only URL settings (`?level=`, `&door=open`, `&magic=full`, `&score=`, `&demo=`) don't
-   exist in the production build.
+Deployed 2026-12-07 to **https://bonstrom.github.io/pin-ball** (repo `bonstrom/pin-ball`,
+public), the same way as the user's `athena` project: the `gh-pages` npm package publishes
+`dist/` to the `gh-pages` branch.
+1. Work on `main` (`pony-theme` was fast-forwarded into it). Commit, then `git push`.
+2. `npm run deploy`: `predeploy` runs `npm test` and `npm run build` (tsc + vite), then
+   `gh-pages -d dist` pushes the build. The site updates within about a minute.
+3. The base path `/pin-ball/` comes from `homepage` in `package.json` via `vite.config.ts`.
+   Check locally with `npm run build && npx vite preview` →
+   `http://localhost:4173/pin-ball/`.
+4. Dev-only URL settings (`?level=`, `&door=open`, `&magic=full`, `&score=`, `&demo=`) are
+   left out of the production build.
+5. Pushing uses SSH (`git@github.com:bonstrom/pin-ball.git`). The GitHub CLI is not installed
+   on this machine, so repo or Pages settings changes have to be done by the user on GitHub.
