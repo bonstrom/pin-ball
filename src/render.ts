@@ -1,8 +1,9 @@
 import { isFull } from './charge';
 import { AIM, BULLET, FLIPPER, PHYSICS, PLUNGER, POINTS, TABLE } from './config';
 import type { Flipper } from './flippers';
-import type { Point } from './table';
-import type { World } from './world';
+import { LEVELS } from './levels';
+import { DOOR, type Point, type Table } from './table';
+import { TRANSITION_MS, type World } from './world';
 
 const COLOR = {
   bg: '#04050d',
@@ -81,7 +82,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
   // Everything that never changes (playfield art, walls, HUD frame) is drawn once per resize.
   const backdrop = document.createElement('canvas');
   let scale = 1;
-  let backdropFor: World | null = null;
+  let backdropFor: Table | null = null;
 
   const resize = () => {
     scale = Math.min(window.innerWidth / TABLE.width, window.innerHeight / VIEW_HEIGHT);
@@ -336,7 +337,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
   const seenFlash = new Map<string, number>();
   let lastFrame = performance.now();
   let shown = 0;
-  let wasBankDown = false;
+  let wasBankDown: boolean[] = [];
   const trail: Point[] = [];
   const bulletTrails = new Map<unknown, Point[]>();
   let hittables: Map<string, Hittable> | null = null;
@@ -377,16 +378,19 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       const h = hittables.get(label);
       if (!h) continue;
       burst(h.x, h.y, h.color, label.startsWith('bumper') ? 22 : 12, label.startsWith('bumper') ? 0.32 : 0.2);
-      popup(h.x, h.y - 18, `+${h.points}`, h.color);
+      popup(h.x, h.y - 18, `+${h.points * LEVELS[world.game.level]!.multiplier}`, h.color);
     }
     if (world.flashes.size === 0) seenFlash.clear();
 
-    const bankDown = world.bank.down.every(Boolean);
-    if (bankDown && !wasBankDown) {
-      const mid = world.table.targets[1]!;
-      popup(mid.x + 20, mid.y - 50, `BANK +${POINTS.bankBonus}`, COLOR.bullet, 26, 1600);
-      for (const t of world.table.targets) burst(t.x, t.y, COLOR.target, 18, 0.3);
-    }
+    const bankDown = world.banks.map((b) => b.down.every(Boolean));
+    bankDown.forEach((down, bank) => {
+      if (!down || wasBankDown[bank]) return;
+      const targets = world.table.targets.filter((t) => t.bank === bank);
+      const mid = targets[Math.floor(targets.length / 2)]!;
+      const bonus = POINTS.bankBonus * LEVELS[world.game.level]!.multiplier;
+      popup(mid.x + 20, mid.y - 50, `BANK +${bonus}`, COLOR.bullet, 26, 1600);
+      for (const t of targets) burst(t.x, t.y, COLOR.target, 18, 0.3);
+    });
     wasBankDown = bankDown;
   };
 
@@ -443,6 +447,29 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       ctx.setLineDash([6, 6]);
       line(ctx, a, b, 3);
       ctx.setLineDash([]);
+    }
+  };
+
+  /** Placeholder door and final target; Phase 4 draws the castle door. */
+  const drawDoor = (world: World, now: number) => {
+    const { a, b, width } = world.table.door.line;
+    if (!world.doorPassable) tube(ctx, a, b, width, world.game.doorOpen ? COLOR.bullet : COLOR.wall, 12);
+    else {
+      const pulse = 0.6 + 0.4 * Math.sin(now / 150);
+      glow(ctx, COLOR.bullet, 20 * pulse);
+      ctx.strokeStyle = rgba(COLOR.bullet, pulse);
+      ctx.setLineDash([5, 5]);
+      line(ctx, a, b, 3);
+      ctx.setLineDash([]);
+      noGlow(ctx);
+      text('OPEN', DOOR.x, DOOR.y + 30, 14, 'center', FONT, '800');
+    }
+    if (world.finalTarget) {
+      const { x, y, r } = DOOR.finalTarget;
+      glow(ctx, COLOR.bullet, 24);
+      ctx.fillStyle = COLOR.bullet;
+      circle(ctx, x, y, r * (0.9 + 0.1 * Math.sin(now / 120)));
+      noGlow(ctx);
     }
   };
 
@@ -550,8 +577,8 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
   };
 
   const drawTargets = (world: World) => {
-    world.table.targets.forEach((t, i) => {
-      const down = world.bank.down[i];
+    world.table.targets.forEach((t) => {
+      const down = world.banks[t.bank]!.down[t.index];
       ctx.save();
       ctx.translate(t.x, t.y);
       ctx.rotate(t.angle);
@@ -889,10 +916,11 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     const now = performance.now();
     const dt = Math.min(50, now - lastFrame);
     lastFrame = now;
-    if (backdropFor !== world) {
+    if (backdropFor !== world.table) {
       drawBackdrop(world);
-      backdropFor = world;
+      backdropFor = world.table;
       hittables = null;
+      wasBankDown = [];
     }
 
     const { status } = world.game;
@@ -911,6 +939,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       return left > 0 ? Math.min(1, left / 150) : 0;
     };
     drawGate(world);
+    drawDoor(world, now);
     drawRollovers(world, lit);
     drawTargets(world);
     drawSlingshots(world, lit);
@@ -923,7 +952,21 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     drawBall(world);
     drawEffects();
 
-    if (status === 'paused') overlay('PAUSED', 'press P to resume', COLOR.bumper, now);
+    const { transition } = world;
+    if (transition && status !== 'paused') {
+      const next = LEVELS[transition.toLevel]!;
+      const k = 1 - (transition.untilMs - world.time) / TRANSITION_MS;
+      ctx.globalAlpha = Math.min(1, k * 3);
+      overlay(`LEVEL ${transition.toLevel + 1}`, `${next.pony} ×${next.multiplier}`, COLOR.bullet, now);
+      ctx.globalAlpha = 1;
+    } else if (status === 'won')
+      overlay(
+        'YOU WIN!',
+        `score ${world.game.score.toLocaleString('en-US')} · best ${world.game.highScore.toLocaleString('en-US')} — Enter`,
+        COLOR.bullet,
+        now,
+      );
+    else if (status === 'paused') overlay('PAUSED', 'press P to resume', COLOR.bumper, now);
     else if (status === 'gameOver')
       overlay('GAME OVER', `score ${world.game.score.toLocaleString('en-US')} — press Enter`, COLOR.paddle, now);
     else if (status === 'ready' && world.ballOnPlunger) {

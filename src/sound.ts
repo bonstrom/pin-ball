@@ -11,6 +11,10 @@ const SOUNDS: Record<GameEvent, [number, number, number, OscillatorType]> = {
   drain: [330, 60, 0.6, 'sawtooth'],
   fire: [1200, 180, 0.22, 'sawtooth'],
   launch: [180, 520, 0.18, 'triangle'],
+  // Placeholders until the pony jingles (Phase 5).
+  doorOpen: [440, 1760, 0.6, 'triangle'],
+  levelUp: [330, 1320, 0.8, 'sine'],
+  victory: [262, 2093, 1.4, 'triangle'],
 };
 
 let audio: AudioContext | null = null;

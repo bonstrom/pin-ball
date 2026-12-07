@@ -3,7 +3,7 @@ import { TABLE } from './config';
 
 const { Bodies } = Matter;
 
-export const CATEGORY = { TABLE: 1, BALL: 2, BULLET: 4, PADDLE: 8, GATE: 16 } as const;
+export const CATEGORY = { TABLE: 1, BALL: 2, BULLET: 4, PADDLE: 8, GATE: 16, DOOR: 32 } as const;
 
 export interface Point {
   x: number;
@@ -16,18 +16,67 @@ export interface Line {
   width: number;
 }
 
+export interface TargetSpec {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  angle: number;
+}
+
+/** Everything that differs between levels. The frame (see `createTable`) is shared. */
+export interface Layout {
+  bumpers: { x: number; y: number; r: number }[];
+  /**
+   * Each slingshot is a triangle [top, bottom, tip]. The top→tip face is the kicker; it kicks
+   * away from the bottom corner. The other two sides are plain walls.
+   */
+  slingshots: [Point, Point, Point][];
+  /** Drop-target banks. Knocking down a whole bank scores the bank bonus and resets it. */
+  targetBanks: TargetSpec[][];
+  /** Rollover sensors (28 × 10). */
+  rollovers: Point[];
+  /** Extra walls: lane dividers, deflectors, guides. */
+  walls: Line[];
+}
+
 export interface Table {
   bodies: Matter.Body[];
   walls: Line[];
   /** One-way gate at the top of the plunger lane. */
   gate: { line: Line; body: Matter.Body };
+  /** The level exit at the top of the dome: a blocker plugging the gap and a sensor just outside it. */
+  door: { line: Line; body: Matter.Body; sensor: Matter.Body };
   bumpers: { x: number; y: number; r: number; body: Matter.Body }[];
   slingshots: { corners: [Point, Point, Point]; normal: Point; body: Matter.Body }[];
-  targets: { x: number; y: number; w: number; h: number; angle: number; body: Matter.Body }[];
+  targets: (TargetSpec & { bank: number; index: number; body: Matter.Body })[];
+  /** Number of targets in each bank. */
+  bankSizes: number[];
   rollovers: { x: number; y: number; body: Matter.Body }[];
 }
 
-const pt = (x: number, y: number): Point => ({ x, y });
+export const pt = (x: number, y: number): Point => ({ x, y });
+
+/** Horizontal centre of the dome (the door sits at its apex). */
+export const DOME_CX = (TABLE.left + TABLE.right) / 2;
+const DOME_CY = 230;
+const DOME_RX = (TABLE.right - TABLE.left) / 2;
+const DOME_RY = 210;
+const OUTER_WIDTH = 14;
+/** Half-width of the door gap between wall endpoints. The rounded wall ends narrow it by OUTER_WIDTH. */
+const DOOR_HALF = 27;
+
+/** y of the dome at x. */
+const domeY = (x: number) => DOME_CY - DOME_RY * Math.sqrt(Math.max(0, 1 - ((x - DOME_CX) / DOME_RX) ** 2));
+
+export const DOOR = {
+  x: DOME_CX,
+  y: domeY(DOME_CX + DOOR_HALF),
+  /** Clear opening a ball passes through. */
+  opening: 2 * DOOR_HALF - OUTER_WIDTH,
+  /** Where the final target appears on the last level. */
+  finalTarget: { x: DOME_CX, y: 62, r: 18 },
+} as const;
 
 /** A static capsule-like wall from a to b. */
 function segment(line: Line, options: Matter.IChamferableBodyDefinition = {}): Matter.Body {
@@ -42,29 +91,40 @@ function segment(line: Line, options: Matter.IChamferableBodyDefinition = {}): M
   });
 }
 
-function polyline(points: Point[], width: number): Line[] {
+export function polyline(points: Point[], width: number): Line[] {
   return points.slice(1).map((b, i) => ({ a: points[i]!, b, width }));
 }
 
-/** Elliptical dome joining the tops of the side walls. */
-function dome(): Point[] {
-  const cx = (TABLE.left + TABLE.right) / 2;
-  const rx = (TABLE.right - TABLE.left) / 2;
-  const cy = 230;
-  const ry = 210;
+/** Mirrors a point across the playfield centre (excludes the plunger lane). */
+export const mirror = (p: Point): Point => pt(2 * TABLE.centerX - p.x, p.y);
+
+/** The two halves of the dome, left and right of the door gap, offset outwards like the side walls. */
+function domeHalves(): [Point[], Point[]] {
   const steps = 36;
-  return Array.from({ length: steps + 1 }, (_, i) => {
+  const outward = (p: Point) => pt(p.x + Math.sign(p.x - DOME_CX) * 5, p.y);
+  const left: Point[] = [];
+  const right: Point[] = [];
+  for (let i = 0; i <= steps; i++) {
     const t = Math.PI + (Math.PI * i) / steps;
-    return pt(cx + rx * Math.cos(t), cy + ry * Math.sin(t));
-  });
+    const p = pt(DOME_CX + DOME_RX * Math.cos(t), DOME_CY + DOME_RY * Math.sin(t));
+    if (p.x < DOME_CX - DOOR_HALF) left.push(outward(p));
+    else if (p.x > DOME_CX + DOOR_HALF) right.push(outward(p));
+  }
+  // The gap ends sit exactly ±DOOR_HALF from the centre (no outward offset), matching the door blocker.
+  left.push(pt(DOME_CX - DOOR_HALF, DOOR.y));
+  right.unshift(pt(DOME_CX + DOOR_HALF, DOOR.y));
+  return [left, right];
 }
 
-export function createTable(): Table {
-  const { left, right, laneWallX, centerX, height } = TABLE;
-  const mirror = (p: Point): Point => pt(2 * centerX - p.x, p.y);
+export function createTable(layout: Layout): Table {
+  const { left, right, laneWallX, height } = TABLE;
 
+  const [domeLeft, domeRight] = domeHalves();
   // Outer walls are thick and sit just outside the playing edge.
-  const outer = polyline([pt(left - 5, height + 20), ...dome().map((p) => pt(p.x + Math.sign(p.x - 300) * 5, p.y)), pt(right + 5, height + 20)], 14);
+  const outer = [
+    ...polyline([pt(left - 5, height + 20), ...domeLeft], OUTER_WIDTH),
+    ...polyline([...domeRight, pt(right + 5, height + 20)], OUTER_WIDTH),
+  ];
 
   // Ends 4px above the pivot so its surface is flush with the thicker flipper (no ledge to rest on).
   const guide = [pt(70, 665), pt(70, 749), pt(159, 795.5)];
@@ -75,10 +135,7 @@ export function createTable(): Table {
     // Inlane / outlane guides.
     ...polyline(guide, 8),
     ...polyline(guide.map(mirror), 8),
-    // Deflector: throws a ball orbiting down the left wall back into play, not into the outlane.
-    ...polyline([pt(left, 285), pt(58, 332), pt(left, 352)], 8),
-    // Rollover lane dividers.
-    ...[207, 254, 301, 348].map((x) => ({ a: pt(x, 118), b: pt(x, 165), width: 8 })),
+    ...layout.walls,
   ];
 
   const bodies: Matter.Body[] = walls.map((line) => segment(line));
@@ -89,6 +146,19 @@ export function createTable(): Table {
     body: segment(gateLine, { label: 'gate', collisionFilter: { category: CATEGORY.GATE } }),
   };
   bodies.push(gate.body);
+
+  const doorLine: Line = { a: pt(DOME_CX - DOOR_HALF, DOOR.y), b: pt(DOME_CX + DOOR_HALF, DOOR.y), width: OUTER_WIDTH };
+  const door = {
+    line: doorLine,
+    body: segment(doorLine, { label: 'door', collisionFilter: { category: CATEGORY.DOOR } }),
+    // Above the blocker: a ball bouncing off the closed door can't reach it.
+    sensor: Bodies.rectangle(DOME_CX, DOOR.y - 14, DOOR.opening, 12, {
+      isStatic: true,
+      isSensor: true,
+      label: 'door-sensor',
+    }),
+  };
+  bodies.push(door.body, door.sensor);
 
   // Plunger face: the floor of the lane.
   bodies.push(
@@ -103,17 +173,14 @@ export function createTable(): Table {
     }),
   );
 
-  const bumpers = [pt(205, 255), pt(350, 255), pt(centerX, 345)].map((p, i) => {
-    const r = 28;
-    const body = Bodies.circle(p.x, p.y, r, { isStatic: true, label: `bumper:${i}` }, 32);
+  const bumpers = layout.bumpers.map((b, i) => {
+    const body = Bodies.circle(b.x, b.y, b.r, { isStatic: true, label: `bumper:${i}` }, 32);
     bodies.push(body);
-    return { x: p.x, y: p.y, r, body };
+    return { ...b, body };
   });
 
-  const leftSling: [Point, Point, Point] = [pt(114, 655), pt(114, 727), pt(160, 752)];
-  const slingshots = [leftSling, leftSling.map(mirror) as [Point, Point, Point]].map((corners, i) => {
+  const slingshots = layout.slingshots.map((corners, i) => {
     const [top, bottom, tip] = corners;
-    // The long face (top -> tip) is the kicker; the other two sides are plain walls.
     const plain: Line[] = [
       { a: top, b: bottom, width: 8 },
       { a: bottom, b: tip, width: 8 },
@@ -123,28 +190,37 @@ export function createTable(): Table {
     const dx = tip.x - top.x;
     const dy = tip.y - top.y;
     const len = Math.hypot(dx, dy);
-    const side = i === 0 ? 1 : -1;
-    const normal = pt((side * dy) / len, (-side * dx) / len);
+    // Perpendicular to the kicker face, pointing away from the bottom corner.
+    let normal = pt(dy / len, -dx / len);
+    if ((bottom.x - top.x) * normal.x + (bottom.y - top.y) * normal.y > 0) normal = pt(-normal.x, -normal.y);
     const body = segment({ a: top, b: tip, width: 8 }, { label: `slingshot:${i}` });
     bodies.push(body);
     return { corners, normal, body };
   });
 
-  // Drop targets in a slanted row, so a ball can't rest on top of them.
-  const angle = Math.atan2(16, 42);
-  const targets = [0, 1, 2, 3].map((i) => {
-    const t = { x: 72 + i * 42, y: 430 + i * 16, w: 36, h: 10, angle };
-    const body = Bodies.rectangle(t.x, t.y, t.w, t.h, { isStatic: true, angle, label: `target:${i}` });
+  const targets = layout.targetBanks.flatMap((bank, b) =>
+    bank.map((t, i) => {
+      const body = Bodies.rectangle(t.x, t.y, t.w, t.h, { isStatic: true, angle: t.angle, label: `target:${b}:${i}` });
+      bodies.push(body);
+      return { ...t, bank: b, index: i, body };
+    }),
+  );
+
+  const rollovers = layout.rollovers.map((r, i) => {
+    const body = Bodies.rectangle(r.x, r.y, 28, 10, { isStatic: true, isSensor: true, label: `rollover:${i}` });
     bodies.push(body);
-    return { ...t, body };
+    return { x: r.x, y: r.y, body };
   });
 
-  const rollovers = [230.5, 277.5, 324.5].map((x, i) => {
-    const y = 142;
-    const body = Bodies.rectangle(x, y, 28, 10, { isStatic: true, isSensor: true, label: `rollover:${i}` });
-    bodies.push(body);
-    return { x, y, body };
-  });
-
-  return { bodies, walls, gate, bumpers, slingshots, targets, rollovers };
+  return {
+    bodies,
+    walls,
+    gate,
+    door,
+    bumpers,
+    slingshots,
+    targets,
+    bankSizes: layout.targetBanks.map((b) => b.length),
+    rollovers,
+  };
 }

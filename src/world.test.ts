@@ -3,7 +3,9 @@ import Matter from 'matter-js';
 import { describe, expect, it } from 'vitest';
 import { BULLET, CHARGE_THRESHOLD, TABLE } from './config';
 import { togglePause } from './game-state';
-import { NO_CONTROLS, World, type Controls } from './world';
+import { FINAL_LEVEL, LEVELS } from './levels';
+import { DOOR } from './table';
+import { NO_CONTROLS, TRANSITION_MS, World, type Controls, type GameEvent } from './world';
 
 const { Body } = Matter;
 
@@ -173,11 +175,11 @@ describe('world', () => {
       placeBall(world, t.x + 6, t.y - 17, -2, 5);
       run(world, 3);
     }
-    expect(world.bank.down).toEqual([true, true, true, true]);
+    expect(world.banks[0]!.down).toEqual([true, true, true, true]);
     expect(world.game.score).toBe(4 * 250 + 1000);
     placeBall(world, TABLE.centerX, 600);
     run(world, 45);
-    expect(world.bank.down).toEqual([false, false, false, false]);
+    expect(world.banks[0]!.down).toEqual([false, false, false, false]);
   });
 
   it('does not move while paused', () => {
@@ -206,5 +208,127 @@ describe('world', () => {
     let kicks = 0;
     run(world, 60 * 10, {}, () => (kicks += world.takeEvents().filter((e) => e === 'slingshot').length));
     expect(kicks).toBeLessThan(10);
+  });
+
+  describe('levels and the door', () => {
+    /** Puts the level one bumper hit short of its target and drops the ball onto bumper 0. */
+    const openDoor = (world: World): GameEvent[] => {
+      world.game.status = 'playing';
+      world.game.levelScore = LEVELS[world.game.level]!.target - 1;
+      const bumper = world.table.bumpers[0]!;
+      placeBall(world, bumper.x, bumper.y - bumper.r - 15, 0, 3);
+      const events: GameEvent[] = [];
+      run(world, 20, {}, () => events.push(...world.takeEvents()));
+      return events;
+    };
+
+    /** Sends the ball straight up into the door from just below it. */
+    const shootAtDoor = (world: World) => placeBall(world, DOOR.x, 70, 0, -14);
+
+    it('the closed door blocks the ball', () => {
+      const world = new World();
+      world.game.status = 'playing';
+      shootAtDoor(world);
+      let minY = Infinity;
+      run(world, 30, {}, () => (minY = Math.min(minY, world.ball.position.y)));
+      expect(minY).toBeGreaterThan(DOOR.y);
+      expect(world.transition).toBeNull();
+      expect(world.game.level).toBe(0);
+    });
+
+    it('reaching the target opens the door and the ball through it loads the next level', () => {
+      const world = new World();
+      world.game.score = 1234;
+      expect(openDoor(world)).toContain('doorOpen');
+      expect(world.game.doorOpen).toBe(true);
+      expect(world.doorPassable).toBe(true);
+      const table = world.table;
+      const score = world.game.score;
+
+      shootAtDoor(world);
+      const events: GameEvent[] = [];
+      run(world, 20, {}, () => events.push(...world.takeEvents()));
+      expect(events).toContain('levelUp');
+      expect(world.transition).toMatchObject({ toLevel: 1 });
+      expect(world.ball.isStatic).toBe(true);
+
+      run(world, Math.ceil(TRANSITION_MS / (1000 / 60)) + 1);
+      expect(world.transition).toBeNull();
+      expect(world.table).not.toBe(table);
+      expect(world.game).toMatchObject({ level: 1, levelScore: 0, doorOpen: false, status: 'ready', score, ballsLeft: 3 });
+      expect(world.ballOnPlunger).toBe(true);
+      expect(world.doorPassable).toBe(false);
+    });
+
+    it('ignores controls during the transition', () => {
+      const world = new World();
+      openDoor(world);
+      shootAtDoor(world);
+      run(world, 20);
+      expect(world.transition).not.toBeNull();
+      world.charge.value = CHARGE_THRESHOLD;
+      run(world, 1, { space: true, spacePressed: true, left: true });
+      expect(world.aim.active).toBe(false);
+      expect(world.left.angle).toBeCloseTo(world.left.rest);
+    });
+
+    it('a bullet cannot pass the open door', () => {
+      const world = new World();
+      openDoor(world);
+      world.charge.value = CHARGE_THRESHOLD;
+      fire(world);
+      const bullet = world.bullets[0]!.body;
+      Body.setPosition(bullet, { x: DOOR.x, y: 70 });
+      Body.setVelocity(bullet, { x: 0, y: -14 });
+      let minY = Infinity;
+      run(world, 20, {}, () => (minY = Math.min(minY, bullet.position.y)));
+      expect(minY).toBeGreaterThan(DOOR.y);
+      expect(world.transition).toBeNull();
+    });
+
+    it('a new ball after a drain can still use the open door', () => {
+      const world = new World();
+      openDoor(world);
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.game.ballsLeft).toBe(2);
+      expect(world.doorPassable).toBe(true);
+    });
+
+    it('the final level shows a final target instead of a door; only the ball can hit it', () => {
+      const world = new World();
+      world.jumpToLevel(FINAL_LEVEL);
+      expect(world.game.level).toBe(FINAL_LEVEL);
+      expect(world.finalTarget).toBeNull();
+      expect(openDoor(world)).toContain('doorOpen');
+      expect(world.finalTarget).not.toBeNull();
+      expect(world.doorPassable).toBe(false);
+
+      const { x, y } = DOOR.finalTarget;
+      world.charge.value = CHARGE_THRESHOLD;
+      fire(world);
+      const bullet = world.bullets[0]!.body;
+      Body.setPosition(bullet, { x, y: y + 60 });
+      Body.setVelocity(bullet, { x: 0, y: -12 });
+      run(world, 15);
+      expect(world.game.status).toBe('playing');
+
+      placeBall(world, x, y + 60, 0, -12);
+      const events: GameEvent[] = [];
+      run(world, 15, {}, () => events.push(...world.takeEvents()));
+      expect(events).toContain('victory');
+      expect(world.game.status).toBe('won');
+      expect(world.bullets).toHaveLength(0);
+
+      // Frozen until restart.
+      const score = world.game.score;
+      run(world, 60, { down: true, left: true });
+      expect(world.game.score).toBe(score);
+
+      world.restart();
+      expect(world.game).toMatchObject({ status: 'ready', level: 0, score: 0, ballsLeft: 3, doorOpen: false });
+      expect(world.finalTarget).toBeNull();
+      expect(world.ballOnPlunger).toBe(true);
+    });
   });
 });

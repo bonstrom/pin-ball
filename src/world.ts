@@ -4,9 +4,11 @@ import { aimVelocity, createAim, pressSpace, releaseSpace, rotateAim, type Aim }
 import { consume, createCharge, isFull, type Charge } from './charge';
 import { BULLET, CHARGE_THRESHOLD, KICK, PHYSICS, PLUNGER, TABLE } from './config';
 import { createFlipper, updateFlipper, type Flipper } from './flippers';
-import { createGameState, drain, launch, restart, type GameState } from './game-state';
+import { advanceLevel, createGameState, drain, launch, restart, win, type GameState, type ScoreResult } from './game-state';
+import { LAYOUTS } from './layouts';
+import { FINAL_LEVEL, LEVELS } from './levels';
 import { award, createTargetBank, hitTarget, resetBank, type Source, type TargetBank } from './scoring';
-import { CATEGORY, createTable, type Table } from './table';
+import { CATEGORY, createTable, DOOR, type Table } from './table';
 
 const { Bodies, Body, Composite, Engine, Events } = Matter;
 
@@ -22,7 +24,25 @@ export interface Controls {
 
 export const NO_CONTROLS: Controls = { left: false, right: false, down: false, space: false, spacePressed: false };
 
-export type GameEvent = 'bumper' | 'slingshot' | 'target' | 'bank' | 'rollover' | 'paddle' | 'drain' | 'fire' | 'launch';
+export type GameEvent =
+  | 'bumper'
+  | 'slingshot'
+  | 'target'
+  | 'bank'
+  | 'rollover'
+  | 'paddle'
+  | 'drain'
+  | 'fire'
+  | 'launch'
+  | 'doorOpen'
+  | 'levelUp'
+  | 'victory';
+
+/** The pause between the ball going through the door and the next table appearing. */
+export interface Transition {
+  toLevel: number;
+  untilMs: number;
+}
 
 export interface Bullet {
   body: Matter.Body;
@@ -30,19 +50,23 @@ export interface Bullet {
 }
 
 const BALL_MASK = CATEGORY.TABLE | CATEGORY.BULLET | CATEGORY.PADDLE;
+const BULLET_MASK = CATEGORY.TABLE | CATEGORY.BALL | CATEGORY.GATE | CATEGORY.DOOR;
 const HIT_COOLDOWN_MS = 100;
+export const TRANSITION_MS = 2000;
 const BANK_RESET_MS = 600;
 const FLASH_MS = 150;
 
 export class World {
   readonly engine = Engine.create({ positionIterations: 8, velocityIterations: 6 });
-  readonly table: Table = createTable();
+  /** Rebuilt on every level change; compare by reference to notice a new table. */
+  table!: Table;
   readonly left: Flipper = createFlipper('left');
   readonly right: Flipper = createFlipper('right');
   readonly game: GameState;
   readonly charge: Charge = createCharge(CHARGE_THRESHOLD);
   readonly aim: Aim = createAim();
-  readonly bank: TargetBank = createTargetBank(this.table.targets.length);
+  /** One per drop-target bank of the current table. */
+  banks: TargetBank[] = [];
   ball!: Matter.Body;
   bullets: Bullet[] = [];
   /** Plunger pull, 0..1. */
@@ -51,18 +75,23 @@ export class World {
   time = 0;
   /** Body label -> time until which it is drawn lit. */
   readonly flashes = new Map<string, number>();
+  /** Set while moving to the next level. */
+  transition: Transition | null = null;
+  /** The final-level star, present once the final level's target is reached. */
+  finalTarget: Matter.Body | null = null;
 
   private events: GameEvent[] = [];
   private contacts: [Matter.Body, Matter.Body][] = [];
   private cooldowns = new Map<string, number>();
-  private bankResetAt: number | null = null;
+  /** Per bank: when to raise its targets again. */
+  private bankResetAt: (number | null)[] = [];
   private flipperHeld = { left: false, right: false };
 
   constructor(highScore = 0) {
     this.game = createGameState(highScore);
     this.engine.gravity.y = PHYSICS.gravity;
-    Composite.add(this.engine.world, [...this.table.bodies, this.left.body, this.right.body]);
-    this.spawnBall();
+    Composite.add(this.engine.world, [this.left.body, this.right.body]);
+    this.buildLevel();
     Events.on(this.engine, 'collisionStart', (event) => {
       for (const pair of event.pairs) this.contacts.push([pair.bodyA, pair.bodyB]);
     });
@@ -78,6 +107,11 @@ export class World {
     return (this.ball.collisionFilter.mask! & CATEGORY.GATE) !== 0;
   }
 
+  /** The ball can pass the door (never true on the final level). */
+  get doorPassable(): boolean {
+    return (this.ball.collisionFilter.mask! & CATEGORY.DOOR) === 0;
+  }
+
   takeEvents(): GameEvent[] {
     return this.events.splice(0);
   }
@@ -85,21 +119,43 @@ export class World {
   restart(): void {
     if (!restart(this.game)) return;
     this.charge.value = 0;
+    this.buildLevel();
+  }
+
+  /** Dev shortcut: start the current game on level `index` (0-based) with no level points. */
+  jumpToLevel(index: number): void {
+    this.game.level = Math.max(0, Math.min(FINAL_LEVEL, index));
+    this.game.levelScore = 0;
+    this.game.doorOpen = false;
+    this.game.status = 'ready';
+    this.buildLevel();
+  }
+
+  /** Replaces the table with the current level's layout and serves a ball. Keeps flippers, score and charge. */
+  private buildLevel(): void {
+    if (this.table) Composite.remove(this.engine.world, this.table.bodies);
+    this.removeFinalTarget();
+    this.table = createTable(LAYOUTS[this.game.level]!);
+    Composite.add(this.engine.world, this.table.bodies);
+    this.banks = this.table.bankSizes.map(createTargetBank);
+    this.bankResetAt = this.banks.map(() => null);
     this.aim.active = false;
     for (const bullet of [...this.bullets]) this.removeBullet(bullet);
-    this.resetTargets();
-    this.bankResetAt = null;
     this.flashes.clear();
     this.cooldowns.clear();
+    this.contacts.length = 0;
+    this.transition = null;
+    this.plungerPower = 0;
     this.spawnBall();
+    if (this.game.doorOpen) this.openDoor();
   }
 
   /** Advance one frame (1/60 s). */
   step(controls: Controls): void {
     if (this.game.status === 'paused') return;
     const dt = PHYSICS.stepMs / 1000;
-    const over = this.game.status === 'gameOver';
-    const input = over ? NO_CONTROLS : controls;
+    const over = this.game.status === 'gameOver' || this.game.status === 'won';
+    const input = over || this.transition ? NO_CONTROLS : controls;
 
     if (input.spacePressed) pressSpace(this.aim, isFull(this.charge));
     const aiming = this.aim.active;
@@ -124,8 +180,12 @@ export class World {
 
     this.updateGate();
     this.updateBullets();
-    this.updateBank();
+    this.updateBanks();
     if (!this.ball.isStatic && this.isOutOfBounds(this.ball)) this.loseBall();
+    if (this.transition && this.time >= this.transition.untilMs) {
+      advanceLevel(this.game);
+      this.buildLevel();
+    }
   }
 
   private fire(): void {
@@ -137,7 +197,7 @@ export class World {
       restitution: 0.7,
       friction: 0,
       frictionAir: 0,
-      collisionFilter: { category: CATEGORY.BULLET, mask: CATEGORY.TABLE | CATEGORY.BALL | CATEGORY.GATE },
+      collisionFilter: { category: CATEGORY.BULLET, mask: BULLET_MASK },
     });
     Body.setVelocity(body, aimVelocity(angle, BULLET.speed));
     Composite.add(this.engine.world, body);
@@ -150,7 +210,7 @@ export class World {
       this.plungerPower = Math.min(1, this.plungerPower + PHYSICS.stepMs / PLUNGER.chargeMs);
       return;
     }
-    if (this.plungerPower > 0 && this.ballOnPlunger && !this.ball.isStatic) {
+    if (this.plungerPower > 0 && this.ballOnPlunger && !this.ball.isStatic && !this.transition) {
       const speed = PLUNGER.minSpeed + this.plungerPower * (PLUNGER.maxSpeed - PLUNGER.minSpeed);
       Body.setVelocity(this.ball, { x: 0, y: -speed });
       launch(this.game);
@@ -166,15 +226,48 @@ export class World {
       restitution: PHYSICS.ballRestitution,
       friction: PHYSICS.ballFriction,
       frictionAir: PHYSICS.ballFrictionAir,
-      collisionFilter: { category: CATEGORY.BALL, mask: BALL_MASK },
+      collisionFilter: { category: CATEGORY.BALL, mask: BALL_MASK | CATEGORY.DOOR },
     });
     Composite.add(this.engine.world, this.ball);
+    if (this.game.doorOpen && !LEVELS[this.game.level]!.final) this.ball.collisionFilter.mask! &= ~CATEGORY.DOOR;
+  }
+
+  /** The level target was reached: open the door, or on the final level summon the final target. */
+  private openDoor(): void {
+    if (LEVELS[this.game.level]!.final) {
+      if (this.finalTarget) return;
+      const { x, y, r } = DOOR.finalTarget;
+      this.finalTarget = Bodies.circle(x, y, r, { isStatic: true, label: 'final-target' }, 24);
+      Composite.add(this.engine.world, this.finalTarget);
+    } else {
+      this.ball.collisionFilter.mask! &= ~CATEGORY.DOOR;
+    }
+  }
+
+  private removeFinalTarget(): void {
+    if (!this.finalTarget) return;
+    Composite.remove(this.engine.world, this.finalTarget);
+    this.finalTarget = null;
+  }
+
+  private onScore(result: Pick<ScoreResult, 'doorOpened'>): void {
+    if (!result.doorOpened) return;
+    this.openDoor();
+    this.events.push('doorOpen');
+  }
+
+  /** Hides the ball and clears bullets: used when the ball leaves through the door or the game is won. */
+  private parkBall(): void {
+    this.aim.active = false;
+    for (const bullet of [...this.bullets]) this.removeBullet(bullet);
+    Body.setStatic(this.ball, true);
+    Body.setPosition(this.ball, { x: -100, y: -100 });
   }
 
   /** The gate closes behind the ball once it is in the playfield. Bullets always collide with it. */
   private updateGate(): void {
     if (!this.gateClosed && this.ball.position.x < TABLE.laneWallX - PHYSICS.ballRadius - 8) {
-      this.ball.collisionFilter.mask = BALL_MASK | CATEGORY.GATE;
+      this.ball.collisionFilter.mask! |= CATEGORY.GATE;
     }
   }
 
@@ -182,11 +275,8 @@ export class World {
     drain(this.game);
     this.events.push('drain');
     if (this.game.status === 'gameOver') {
-      this.aim.active = false;
-      for (const bullet of [...this.bullets]) this.removeBullet(bullet);
-      // Park the ball out of sight until restart.
-      Body.setStatic(this.ball, true);
-      Body.setPosition(this.ball, { x: -100, y: -100 });
+      // Out of sight until restart.
+      this.parkBall();
     } else {
       this.spawnBall();
     }
@@ -214,6 +304,23 @@ export class World {
       else this.removeBullet(this.bullets.find((x) => x.body === mover)!);
       return;
     }
+    if (kind === 'door-sensor') {
+      if (source === 'ball' && this.doorPassable && !this.transition) {
+        this.transition = { toLevel: this.game.level + 1, untilMs: this.time + TRANSITION_MS };
+        this.parkBall();
+        this.events.push('levelUp');
+      }
+      return;
+    }
+    if (kind === 'final-target') {
+      if (source === 'ball' && this.game.status !== 'won') {
+        win(this.game);
+        this.flashes.set(other.label, this.time + 1000);
+        this.parkBall();
+        this.events.push('victory');
+      }
+      return;
+    }
     if (kind !== 'bumper' && kind !== 'slingshot' && kind !== 'target' && kind !== 'rollover') return;
 
     const key = `${mover.id}:${other.label}`;
@@ -226,7 +333,7 @@ export class World {
       const len = Math.hypot(dx, dy) || 1;
       // Bullets are faster than the kick; they keep their own speed.
       if (source === 'ball') kick(mover, { x: dx / len, y: dy / len }, KICK.bumperSpeed);
-      award(ctx, source, 'bumper');
+      this.onScore(award(ctx, source, 'bumper'));
     } else if (kind === 'slingshot') {
       const { normal } = this.table.slingshots[index]!;
       const v = Body.getVelocity(mover);
@@ -236,17 +343,19 @@ export class World {
         (mover.position.x - other.position.x) * normal.x + (mover.position.y - other.position.y) * normal.y > 0;
       if (!front) return;
       if (source === 'ball') kick(mover, normal, KICK.slingshotSpeed);
-      award(ctx, source, 'slingshot');
+      this.onScore(award(ctx, source, 'slingshot'));
     } else if (kind === 'target') {
-      const result = hitTarget(ctx, this.bank, source, index);
+      const bank = index;
+      const result = hitTarget(ctx, this.banks[bank]!, source, Number(other.label.split(':')[2]));
       if (!result.scored) return;
       other.collisionFilter.mask = 0;
       if (result.completed) {
-        this.bankResetAt = this.time + BANK_RESET_MS;
+        this.bankResetAt[bank] = this.time + BANK_RESET_MS;
         this.events.push('bank');
       }
+      this.onScore(result);
     } else {
-      award(ctx, source, 'rollover');
+      this.onScore(award(ctx, source, 'rollover'));
     }
 
     this.cooldowns.set(key, this.time + HIT_COOLDOWN_MS);
@@ -254,21 +363,20 @@ export class World {
     this.events.push(kind);
   }
 
-  private updateBank(): void {
-    if (this.bankResetAt === null || this.time < this.bankResetAt) return;
-    // Don't raise a target into a ball or bullet.
-    const movers = [this.ball, ...this.bullets.map((b) => b.body)];
-    const blocked = this.table.targets.some((t) =>
-      movers.some((m) => Math.hypot(m.position.x - t.x, m.position.y - t.y) < t.w / 2 + PHYSICS.ballRadius + 4),
-    );
-    if (blocked) return;
-    this.resetTargets();
-    this.bankResetAt = null;
-  }
-
-  private resetTargets(): void {
-    resetBank(this.bank);
-    for (const t of this.table.targets) t.body.collisionFilter.mask = 0xffffffff;
+  private updateBanks(): void {
+    this.bankResetAt.forEach((at, bank) => {
+      if (at === null || this.time < at) return;
+      const targets = this.table.targets.filter((t) => t.bank === bank);
+      // Don't raise a target into a ball or bullet.
+      const movers = [this.ball, ...this.bullets.map((b) => b.body)];
+      const blocked = targets.some((t) =>
+        movers.some((m) => Math.hypot(m.position.x - t.x, m.position.y - t.y) < t.w / 2 + PHYSICS.ballRadius + 4),
+      );
+      if (blocked) return;
+      resetBank(this.banks[bank]!);
+      for (const t of targets) t.body.collisionFilter.mask = 0xffffffff;
+      this.bankResetAt[bank] = null;
+    });
   }
 
   private updateBullets(): void {

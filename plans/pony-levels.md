@@ -165,37 +165,37 @@ Status: Complete
   `npx tsc --noEmit` → clean.
 
 ## Phase 2: Data-driven tables, door and level switching
-Status: Not started
+Status: Complete
 
-- [ ] Refactor `src/table.ts` into `createFrame()` (shared parts: outer walls and dome with a
+- [x] Refactor `src/table.ts` into `createFrame()` (shared parts: outer walls and dome with a
       gap at the top centre for the door, plunger lane, plunger-lane gate, inlane/outlane
       guides, plunger face, drain) and `createTable(layout: Layout)`. `Layout` describes
       bumpers, slingshots, target banks, rollovers and extra walls/lanes.
-- [ ] Port the current layout to a `Layout` object so the game still plays exactly as before
+- [x] Port the current layout to a `Layout` object so the game still plays exactly as before
       (it becomes the starting point for the per-pony layouts in Phase 3).
-- [ ] Door pieces in the frame:
+- [x] Door pieces in the frame:
   - `door` blocker: a static body plugging the gap, label `door`.
   - `doorSensor`: a sensor just outside the gap, label `door-sensor`.
   - Add `CATEGORY.DOOR`. When the door opens, remove `DOOR` from the ball's mask so the ball
     passes, but keep it in bullet masks so bullets still bounce.
-- [ ] Support several target banks per table: `TargetBank` per bank, labels like
+- [x] Support several target banks per table: `TargetBank` per bank, labels like
       `target:<bank>:<i>`, and per-bank reset timers in `World`.
-- [ ] `World.loadLevel(index)`: remove all table bodies from the engine, build the table from
+- [x] `World.loadLevel(index)`: remove all table bodies from the engine, build the table from
       `LAYOUTS[index]`, add it, clear bullets/flashes/cooldowns/bank timers, close the door,
       and respawn the ball on the plunger. Flippers stay.
-- [ ] Ball touches `door-sensor` while the door is open → emit `levelUp`, start a transition
+- [x] Ball touches `door-sensor` while the door is open → emit `levelUp`, start a transition
       (`World.transition = { toLevel, untilMs }`, ~2000 ms). During it, freeze the ball
       (static, hidden) and ignore controls. Then `advanceLevel` + `loadLevel`.
-- [ ] Final level: the door blocker stays closed. When `doorOpen` becomes true, add a
+- [x] Final level: the door blocker stays closed. When `doorOpen` becomes true, add a
       `final-target` body (static, round/star-ish hitbox) just inside the door spot. A ball hit
       → `win()`, emit `victory`, park the ball. Bullet hits on it do nothing (no points; they
       just bounce).
-- [ ] `World.restart()` works from `won` as well, and loads level 0.
-- [ ] Dev-only `?level=N` in `main.ts` (guarded by `import.meta.env.DEV`): calls
+- [x] `World.restart()` works from `won` as well, and loads level 0.
+- [x] Dev-only `?level=N` in `main.ts` (guarded by `import.meta.env.DEV`): calls
       `world.loadLevel(N-1)` and sets `game.level` after construction.
-- [ ] Extend `GameEvent` with `doorOpen`, `levelUp`, `victory` (sound map entries can be
+- [x] Extend `GameEvent` with `doorOpen`, `levelUp`, `victory` (sound map entries can be
       placeholders until Phase 5).
-- [ ] Update `world.test.ts` helpers so they don't hard-code a single layout where avoidable.
+- [x] Update `world.test.ts` helpers so they don't hard-code a single layout where avoidable.
       Add tests:
   - the door blocks the ball while closed (ball placed below the gap moving up bounces back);
   - setting levelScore to the target opens the door, and a ball fired up through the gap
@@ -214,7 +214,43 @@ Status: Not started
 - Commit: `Data-driven tables, castle door and level switching`.
 
 ### Phase Summary
-_(write when phase completes)_
+- `src/table.ts`: `createTable(layout: Layout)` builds the shared frame plus the layout.
+  `Layout` = `{ bumpers {x,y,r}[], slingshots [top,bottom,tip][], targetBanks TargetSpec[][],
+  rollovers Point[], walls Line[] }`. A slingshot's kick normal is now computed generically
+  (perpendicular to top→tip, pointing away from the bottom corner). The frame = outer walls
+  and dome (split into two halves with a gap at the apex), plunger lane + its one-way `gate`,
+  inlane/outlane guides, plunger face, drain, and the `door`. Exports `pt`, `mirror`,
+  `polyline`, `DOME_CX`, and `DOOR` = `{ x: 300, y ≈ 21, opening: 40, finalTarget: { x: 300,
+  y: 62, r: 18 } }`.
+  **Phase 3 layouts must keep clear of the door gap (x 273–327) and of the final-target
+  circle.**
+- Door: blocker `door` (category `CATEGORY.DOOR` = 32) plugs the gap. Sensor `door-sensor`
+  (40×12) sits above it, so a ball bouncing off the closed door never touches it. Open door =
+  the ball's mask loses `DOOR` (`World.doorPassable`). Bullets always have `DOOR` in their
+  mask. On the final level the ball keeps `DOOR`, and `World.finalTarget` (circle, label
+  `final-target`) is added when the target is reached.
+- Targets are labelled `target:<bank>:<i>`; `Table.targets[]` carries `bank`/`index`;
+  `Table.bankSizes`. `World.banks: TargetBank[]` (replaces `World.bank`), with a reset timer
+  per bank.
+- `src/layouts.ts`: `CLASSIC` (the original layout, ported 1:1; its deflector and lane
+  dividers are now layout walls) and `LAYOUTS` = CLASSIC × 6 as a placeholder for Phase 3.
+- `World`: `table` is replaced on each level (renderer rebuilds its backdrop when
+  `world.table` changes). Private `buildLevel()` (used by the constructor, `restart()`, the
+  transition and `jumpToLevel(i)`). `transition: { toLevel, untilMs } | null` with
+  `TRANSITION_MS = 2000`; the ball is parked (static, off-screen) and controls are ignored
+  during it. New events `doorOpen`, `levelUp`, `victory` (placeholder single-sweep sounds in
+  `sound.ts`). Input is frozen in `won` like in `gameOver`.
+- `main.ts`: `?level=N` → `world.jumpToLevel(N-1)` when `import.meta.env.DEV`. Added
+  `src/vite-env.d.ts` for the Vite types.
+- `render.ts` got only minimal changes: placeholder door (blue bar closed, glowing dashed line
+  open, yellow circle for the final target), a "LEVEL N / pony ×N" transition overlay, a
+  "YOU WIN!" overlay, multiplied popups, bank popups per bank. The HUD still only shows the
+  total score; Phase 4 replaces all of this.
+- Verification: `npx tsc --noEmit` clean; `npm test` → 6 files, 58 tests pass (all old
+  physics tests unchanged except `world.bank` → `world.banks[0]`; 6 new door/level tests);
+  `npm run build` OK. A scratch probe confirmed a ball shot at the closed door turns back at
+  y≈42 and an open door lets it through to the sensor and starts the transition. The dev
+  server serves the page with the `?level` code (not checked in a browser).
 
 ## Phase 3: Six pony table layouts
 Status: Not started

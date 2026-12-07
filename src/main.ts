@@ -23,6 +23,12 @@ function saveHighScore(score: number): void {
 }
 
 const world = new World(loadHighScore());
+
+// Dev only: `?level=N` (1-6) starts on that level.
+if (import.meta.env.DEV) {
+  const level = Number(new URLSearchParams(location.search).get('level'));
+  if (level >= 1) world.jumpToLevel(level - 1);
+}
 let savedHighScore = world.game.highScore;
 
 const input = new Input(window, unlockAudio, () => {
