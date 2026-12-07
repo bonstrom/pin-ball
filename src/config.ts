@@ -83,3 +83,18 @@ export const BULLET = {
 
 export const BALLS_PER_GAME = 3;
 export const HIGH_SCORE_KEY = 'pinball.highScore';
+
+/** On-screen touch controls (table coordinates; y = 0 is the top of the table, below the HUD). */
+export const TOUCH = {
+  /** Paddle buttons sit outside each flipper, over the dead space under the guides. */
+  buttonRadius: 40,
+  buttonY: 850,
+  leftButtonX: 85,
+  rightButtonX: 2 * TABLE.centerX - 85,
+  /** Tap within this distance of the sparkle spawn to aim, and again to fire. */
+  shotRadius: 50,
+  /** Below this, a touch left or right of the centre works a flipper (generous for thumbs). */
+  flipperZoneY: 690,
+  /** Below this, a touch in the plunger lane works the plunger. */
+  plungerZoneY: 560,
+} as const;

@@ -30,6 +30,12 @@ pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves. The site pat
 | P     | Pause / resume                                                |
 | Enter | New game after game over or a win                             |
 
+On a touch screen: round buttons outside each flipper work the flippers (the whole lower
+left/right of the screen counts). Hold the plunger lane and release to launch. When the magic
+meter is full the sparkle spawn between the flippers pulses: tap it to aim, turn with the
+flipper buttons, and tap it again to fire. Tap the top bar to pause, and tap to resume or to
+start a new game.
+
 ## Levels
 
 | Level | Pony             | Points | Target to open the door |

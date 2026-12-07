@@ -1,8 +1,9 @@
-import { HIGH_SCORE_KEY } from './config';
+import { HIGH_SCORE_KEY, TABLE } from './config';
 import { togglePause, win } from './game-state';
 import { Input } from './input';
 import { createRenderer, startLoop } from './render';
 import { play, unlockAudio } from './sound';
+import { TouchInput } from './touch';
 import { World } from './world';
 
 // Storage can be unavailable (privacy modes); the game still works without it.
@@ -43,32 +44,61 @@ if (import.meta.env.DEV) {
 }
 let savedHighScore = world.game.highScore;
 
+/** Aiming was started by tapping the sparkle spawn; it stays on until the next tap fires. */
+let touchAiming = false;
+
 const input = new Input(window, unlockAudio, () => {
   // Losing focus must not fire a bullet.
   world.aim.active = false;
+  touchAiming = false;
 });
-const draw = createRenderer(document.querySelector<HTMLCanvasElement>('#game')!);
+const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+const touch = new TouchInput(
+  window,
+  (clientX, clientY) => {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * TABLE.width,
+      y: ((clientY - rect.top) / rect.height) * (TABLE.height + TABLE.hudHeight) - TABLE.hudHeight,
+    };
+  },
+  unlockAudio,
+);
+const draw = createRenderer(canvas);
 
 startLoop(
   () => {
-    if (input.takePress('KeyP')) togglePause(world.game);
-    const enter = input.takePress('Enter');
+    const taps = touch.takeTaps();
+    const over = world.game.status === 'gameOver' || world.game.status === 'won';
+    // On touch: the HUD pauses and any tap resumes. A new game takes a tap on the card, not a
+    // flipper button, so a last mash of the flippers doesn't skip the game-over screen.
+    if (input.takePress('KeyP') || taps.includes('pause') || (world.game.status === 'paused' && taps.length > 0)) {
+      togglePause(world.game);
+    }
+    const enter = input.takePress('Enter') || (over && taps.includes('none'));
     const spacePressed = input.takePress('Space');
     // While paused everything but P is ignored.
     if (world.game.status === 'paused') return;
     if (enter) world.restart();
+    let shotPressed = false;
+    if (taps.includes('shot')) {
+      if (world.aim.active) touchAiming = false;
+      else if (world.canFire) touchAiming = shotPressed = true;
+    }
     world.step({
-      left: input.isDown('ArrowLeft'),
-      right: input.isDown('ArrowRight'),
-      down: input.isDown('ArrowDown'),
-      space: input.isDown('Space'),
-      spacePressed,
+      left: input.isDown('ArrowLeft') || touch.isDown('left'),
+      right: input.isDown('ArrowRight') || touch.isDown('right'),
+      down: input.isDown('ArrowDown') || touch.isDown('plunger'),
+      space: input.isDown('Space') || touchAiming,
+      spacePressed: spacePressed || shotPressed,
     });
+    // Fired, or aiming was cancelled (level change, blur).
+    if (!world.aim.active) touchAiming = false;
     for (const event of world.takeEvents()) play(event);
     if (world.game.highScore > savedHighScore) {
       savedHighScore = world.game.highScore;
       saveHighScore(savedHighScore);
     }
   },
-  () => draw(world),
+  () => draw(world, touch),
 );

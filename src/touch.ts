@@ -1,0 +1,70 @@
+/** Touch controls: screen zones for the flippers, plunger, magic shot and pause. */
+import { BULLET, TABLE, TOUCH } from './config';
+
+export type Zone = 'left' | 'right' | 'plunger' | 'shot' | 'pause' | 'none';
+
+/** Which control a touch at table point (x, y) works. y < 0 is the HUD; y > height is below the table. */
+export function zoneAt(x: number, y: number): Zone {
+  if (y < 0) return 'pause';
+  if (Math.hypot(x - BULLET.spawnX, y - BULLET.spawnY) < TOUCH.shotRadius) return 'shot';
+  if (x >= TABLE.laneWallX - 6 && y > TOUCH.plungerZoneY) return 'plunger';
+  if (y > TOUCH.flipperZoneY) return x < TABLE.centerX ? 'left' : 'right';
+  return 'none';
+}
+
+/** What the renderer needs to draw the touch controls. */
+export interface TouchView {
+  /** A touch screen is in use: draw the on-screen buttons and touch hints. */
+  readonly enabled: boolean;
+  isDown(zone: Zone): boolean;
+}
+
+export class TouchInput implements TouchView {
+  enabled: boolean;
+  /** Pointer id -> the zone it went down in. A finger keeps its zone until lifted. */
+  private pointers = new Map<number, Zone>();
+  private taps: Zone[] = [];
+
+  constructor(
+    target: Window,
+    /** Client (CSS pixel) coordinates to table coordinates. */
+    toTable: (clientX: number, clientY: number) => { x: number; y: number },
+    onFirstTouch: () => void,
+  ) {
+    this.enabled = target.matchMedia?.('(pointer: coarse)').matches ?? false;
+    target.addEventListener(
+      'pointerdown',
+      (e) => {
+        const { x, y } = toTable(e.clientX, e.clientY);
+        const zone = zoneAt(x, y);
+        // Desktop keeps the keyboard; a mouse can only click the magic shot.
+        if (e.pointerType === 'mouse' && zone !== 'shot') return;
+        if (e.pointerType !== 'mouse') this.enabled = true;
+        e.preventDefault();
+        onFirstTouch();
+        this.pointers.set(e.pointerId, zone);
+        this.taps.push(zone);
+      },
+      { passive: false },
+    );
+    const lift = (e: PointerEvent) => this.pointers.delete(e.pointerId);
+    target.addEventListener('pointerup', lift);
+    target.addEventListener('pointercancel', lift);
+    target.addEventListener('blur', () => {
+      this.pointers.clear();
+      this.taps.length = 0;
+    });
+    // Long presses would otherwise open the context menu or select text.
+    target.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  isDown(zone: Zone): boolean {
+    for (const z of this.pointers.values()) if (z === zone) return true;
+    return false;
+  }
+
+  /** The zones touched since the last call, in order. */
+  takeTaps(): Zone[] {
+    return this.taps.splice(0);
+  }
+}

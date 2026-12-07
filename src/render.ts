@@ -1,10 +1,11 @@
 import { isFull } from './charge';
-import { AIM, BULLET, FLIPPER, PHYSICS, PLUNGER, POINTS, TABLE } from './config';
+import { AIM, BULLET, FLIPPER, PHYSICS, PLUNGER, POINTS, TABLE, TOUCH } from './config';
 import type { Flipper } from './flippers';
 import { LEVELS } from './levels';
 import { drawSymbol, starPath, type SymbolKind } from './symbols';
 import { DOOR, type Point, type Table } from './table';
 import { BUMPER_SYMBOL, mix, rgba, themeFor, type Theme } from './theme';
+import type { TouchView, Zone } from './touch';
 import { TRANSITION_MS, type World } from './world';
 
 const VIEW_HEIGHT = TABLE.height + TABLE.hudHeight;
@@ -73,7 +74,7 @@ function seeded(seed: number) {
   };
 }
 
-export function createRenderer(canvas: HTMLCanvasElement): (world: World) => void {
+export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?: TouchView) => void {
   const ctx = canvas.getContext('2d')!;
   // Everything that never changes on a table (playfield art, walls, HUD panel) is drawn once.
   const backdrop = document.createElement('canvas');
@@ -82,6 +83,10 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
   let theme: Theme = themeFor(LEVELS[0]!);
   /** The playfield outline (table coordinates), for the glass sheen. */
   let fieldPath: Path2D | null = null;
+  /** Touch controls of the frame being drawn; null or disabled on a keyboard. */
+  let touch: TouchView | null = null;
+  const touching = () => touch?.enabled ?? false;
+  const held = (zone: Zone) => touch?.isDown(zone) ?? false;
 
   const resize = () => {
     scale = Math.min(window.innerWidth / TABLE.width, window.innerHeight / VIEW_HEIGHT);
@@ -973,6 +978,86 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     }
   };
 
+  /** The sparkle spawn pulses when a shot is ready, inviting a tap (or Space). While aiming it says how to fire. */
+  const drawShotHint = (world: World, now: number) => {
+    const { status } = world.game;
+    if ((status !== 'playing' && status !== 'ready') || world.transition) return;
+    const aiming = world.aim.active;
+    if (!aiming && !world.canFire) return;
+    const { spawnX: x, spawnY: y } = BULLET;
+    const pulse = 0.5 + 0.5 * Math.sin(now / 180);
+    if (!aiming) {
+      // Expanding ripple.
+      const k = (now % 1200) / 1200;
+      ctx.strokeStyle = rgba(theme.accent, 0.6 * (1 - k));
+      ctx.lineWidth = 3;
+      circle(ctx, x, y, 16 + k * 26, false);
+    }
+    glow(ctx, theme.accent, 10 + 8 * pulse, 0.9);
+    ctx.fillStyle = rgba(WHITE, 0.85);
+    circle(ctx, x, y, 17);
+    noGlow(ctx);
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 2.5;
+    circle(ctx, x, y, 17, false);
+    ctx.fillStyle = theme.accent;
+    drawSymbol(ctx, 'sparkle', x, y, 10 + 2 * pulse, now / 400);
+    ctx.fillStyle = theme.text;
+    const label = aiming ? (touching() ? 'TAP TO FIRE' : '') : touching() ? 'TAP!' : 'SPACE';
+    // Below the spawn while aiming, so the sight line doesn't cross it.
+    if (label) text(label, x, aiming ? y + 30 : y - 30, 12, 'center', '900', 4);
+  };
+
+  /** On-screen flipper buttons outside each flipper, and a pull handle in the plunger lane. */
+  const drawTouchControls = (world: World) => {
+    if (!touching()) return;
+    const button = (x: number, zone: Zone, dir: -1 | 1) => {
+      const down = held(zone);
+      const y = TOUCH.buttonY;
+      const r = TOUCH.buttonRadius;
+      if (down) glow(ctx, theme.accent, 16, 0.8);
+      ctx.fillStyle = rgba(down ? theme.accent : WHITE, down ? 0.75 : 0.55);
+      circle(ctx, x, y, r);
+      noGlow(ctx);
+      ctx.strokeStyle = rgba(theme.accent, down ? 1 : 0.7);
+      ctx.lineWidth = 3;
+      circle(ctx, x, y, r, false);
+      // Chevron pointing outwards.
+      ctx.strokeStyle = down ? WHITE : theme.text;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - dir * 4, y - 13);
+      ctx.lineTo(x + dir * 10, y);
+      ctx.lineTo(x - dir * 4, y + 13);
+      ctx.stroke();
+    };
+    button(TOUCH.leftButtonX, 'left', -1);
+    button(TOUCH.rightButtonX, 'right', 1);
+
+    // Plunger handle: a down-chevron above the knob while a ball waits there.
+    if (world.ballOnPlunger && !world.ball.isStatic) {
+      const x = TABLE.laneCenterX;
+      const y = PLUNGER.restY - 70;
+      const down = held('plunger');
+      ctx.fillStyle = rgba(down ? theme.accent : WHITE, 0.7);
+      ctx.beginPath();
+      ctx.roundRect(x - 15, y - 22, 30, 44, 10);
+      ctx.fill();
+      ctx.strokeStyle = rgba(theme.accent, 0.8);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = down ? WHITE : theme.text;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 4);
+      ctx.lineTo(x, y + 4);
+      ctx.lineTo(x + 7, y - 4);
+      ctx.stroke();
+    }
+  };
+
   const drawAim = (world: World) => {
     if (!world.aim.active) return;
     const { spawnX: x, spawnY: y } = BULLET;
@@ -1199,7 +1284,8 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     ctx.fillStyle = full ? theme.accent : rgba(theme.text, 0.75);
     if (full) ctx.globalAlpha = 0.6 + 0.4 * pulse;
     const flying = world.bullets.length > 0;
-    text(flying ? 'MAGIC IN FLIGHT' : full ? 'MAGIC! HOLD SPACE' : 'MAGIC', right, 44, 10, 'right', '800');
+    const ready = touching() ? 'MAGIC! TAP THE SPARKLE' : 'MAGIC! HOLD SPACE';
+    text(flying ? 'MAGIC IN FLIGHT' : full ? ready : 'MAGIC', right, 44, 10, 'right', '800');
     ctx.globalAlpha = 1;
     bar(right - 150, 52, 150, 8, charge.value / charge.threshold, [mix(theme.accent, WHITE, 0.5), theme.accent], pulse);
 
@@ -1279,7 +1365,10 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = theme.text;
-      text('Paused to aim · ← → to turn · release Space to fire', TABLE.centerX, 615, 13, 'center', '800');
+      const how = touching()
+        ? 'Paused to aim · buttons turn · tap the sparkle to fire'
+        : 'Paused to aim · ← → to turn · release Space to fire';
+      text(how, TABLE.centerX, 615, 13, 'center', '800');
     }
     if (transition && game.status !== 'paused') {
       const next = LEVELS[transition.toLevel]!;
@@ -1301,7 +1390,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
           ['You made it through all six levels!', 15, '700', rgba(theme.text, 0.75)],
           [`Total score ${score}`, 22, '800', theme.text],
           [newBest ? '★ New high score! ★' : `Best ${best}`, 17, '800', newBest ? '#e0408f' : rgba(theme.text, 0.75)],
-          ['Press Enter to play again', 15, '700', blink(now)],
+          [touching() ? 'Tap here to play again' : 'Press Enter to play again', 15, '700', blink(now)],
         ],
         'star',
         now,
@@ -1312,7 +1401,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
           ['Game Over', 40, '900', theme.text],
           [`Total score ${score}  ·  reached level ${game.level + 1}`, 16, '700', rgba(theme.text, 0.8)],
           [newBest ? '★ New high score! ★' : `Best ${best}`, 17, '800', newBest ? '#e0408f' : rgba(theme.text, 0.75)],
-          ['Press Enter to play again', 15, '700', blink(now)],
+          [touching() ? 'Tap here to play again' : 'Press Enter to play again', 15, '700', blink(now)],
         ],
         null,
         now,
@@ -1321,7 +1410,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       card(
         [
           ['Paused', 40, '900', theme.text],
-          ['Press P to resume', 16, '700', blink(now)],
+          [touching() ? 'Tap to resume' : 'Press P to resume', 16, '700', blink(now)],
         ],
         null,
         now,
@@ -1334,14 +1423,16 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
       // Also after a weak launch that rolled back onto the plunger.
       ctx.globalAlpha = 0.65 + 0.35 * Math.sin(now / 250);
       ctx.fillStyle = theme.text;
-      text('hold ↓ and release to launch', TABLE.centerX, 690, 16, 'center', '700', 4);
+      const how = touching() ? 'hold the plunger lane and release to launch' : 'hold ↓ and release to launch';
+      text(how, TABLE.centerX, 690, 16, 'center', '700', 4);
       ctx.globalAlpha = 1;
     }
   };
 
   // ---------- frame ----------
 
-  return (world: World) => {
+  return (world: World, touchView?: TouchView) => {
+    touch = touchView ?? null;
     const now = performance.now();
     const dt = Math.min(50, now - lastFrame);
     lastFrame = now;
@@ -1382,6 +1473,8 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
     drawPlunger(world);
     drawFlipper(world.left);
     drawFlipper(world.right);
+    drawTouchControls(world);
+    drawShotHint(world, now);
     drawAim(world);
     drawBullets(world, now);
     if (!world.ball.isStatic) drawBall(world, now);

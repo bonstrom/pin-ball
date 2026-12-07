@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CHARGE_THRESHOLD } from './config';
 import { win } from './game-state';
 import { FINAL_LEVEL, LEVELS } from './levels';
+import type { TouchView } from './touch';
 import { NO_CONTROLS, World } from './world';
 
 let calls = 0;
@@ -45,11 +46,13 @@ async function renderer() {
   return createRenderer(stubCanvas() as unknown as HTMLCanvasElement);
 }
 
-function draws(draw: (world: World) => void, world: World, frames = 3) {
+type Draw = (world: World, touch?: TouchView) => void;
+
+function draws(draw: Draw, world: World, frames = 3, touch?: TouchView) {
   calls = 0;
   for (let i = 0; i < frames; i++) {
     world.step(NO_CONTROLS);
-    draw(world);
+    draw(world, touch);
   }
   expect(calls).toBeGreaterThan(100);
 }
@@ -94,5 +97,20 @@ describe('renderer', () => {
     world.step(NO_CONTROLS);
     expect(world.bullets).toHaveLength(1);
     draws(draw, world, 10);
+  });
+
+  it('draws the touch controls and the shot hint', async () => {
+    const draw = await renderer();
+    const touch: TouchView = { enabled: true, isDown: (zone) => zone === 'left' };
+    const world = new World();
+    draws(draw, world, 3, touch);
+    world.game.status = 'playing';
+    world.charge.value = CHARGE_THRESHOLD;
+    draws(draw, world, 3, touch);
+    world.step({ ...NO_CONTROLS, space: true, spacePressed: true });
+    expect(world.aim.active).toBe(true);
+    draw(world, touch);
+    world.game.status = 'gameOver';
+    draws(draw, world, 3, touch);
   });
 });
