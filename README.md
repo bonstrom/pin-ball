@@ -1,6 +1,8 @@
-# Neon Pinball
+# Pony Pinball
 
-A 2D browser pinball game with a charged, aimable bullet. Vite + TypeScript + Matter.js.
+A pastel 2D browser pinball game with six pony-themed levels, a castle door that opens when
+you score enough, and a charged, aimable magic sparkle shot. Vite + TypeScript + Matter.js.
+All art and sound are made in code; there are no image or audio files.
 
 ## Run
 
@@ -9,24 +11,59 @@ npm install
 npm run dev      # then open the printed http://localhost:5173
 ```
 
-Other scripts: `npm test` (rules and headless physics checks), `npm run build` (static site in `dist/`),
-`npx vite preview` (serve that build).
+Other scripts: `npm test` (rules, physics, table, renderer and sound checks), `npm run build`
+(static site in `dist/`), `npx vite preview` (serve that build).
 
 ## Controls
 
-| Key   | Action                                                   |
-| ----- | -------------------------------------------------------- |
-| ← / → | Left / right paddle                                      |
-| ↓     | Hold to pull the plunger, release to launch              |
-| Space | With a full meter: hold to aim (← / →), release to fire  |
-| P     | Pause / resume                                           |
-| Enter | New game after game over                                 |
+| Key   | Action                                                        |
+| ----- | ------------------------------------------------------------- |
+| ← / → | Left / right flipper                                          |
+| ↓     | Hold to pull the plunger, release to launch                   |
+| Space | With a full magic meter: hold to aim (← / →), release to fire |
+| P     | Pause / resume                                                |
+| Enter | New game after game over or a win                             |
+
+## Levels
+
+| Level | Pony             | Points | Target to open the door |
+| ----- | ---------------- | ------ | ----------------------- |
+| 1     | Fluttershy       | ×1     | 5,000                   |
+| 2     | Applejack        | ×2     | 12,000                  |
+| 3     | Pinkie Pie       | ×3     | 21,000                  |
+| 4     | Rarity           | ×4     | 32,000                  |
+| 5     | Rainbow Dash     | ×5     | 45,000                  |
+| 6     | Twilight Sparkle | ×6     | 60,000 (summons the star) |
+
+Each pony has her own table layout, colours and symbol.
 
 ## Rules
 
-- 3 balls per game. The high score is kept in your browser.
-- Bumper 100, slingshot 10, drop target 250, whole bank 1000, rollover lane 50.
-- Points scored **by the ball** fill the charge meter (full at 1000).
-- A bullet scores like the ball and can knock the ball around. It passes through the paddles.
+- **3 balls for the whole game.** Losing a ball keeps you on the same level. Game over sends
+  you back to level 1.
+- Base points: bumper 100, slingshot 10, drop target 250, whole bank 1000, rollover 50. Each is
+  multiplied by the level number.
+- The HUD shows **level points** (the bar to the door, counted from 0 on each level) and your
+  **total score** (all levels added up). The high score is the best total, kept in your
+  browser.
+- **Castle door:** when level points reach the target, the door at the top opens and stays
+  open. Send the ball through it to go to the next level. While open, it gently draws in a
+  ball that has touched a flipper; the pull gets weaker on later levels.
+- **Final star:** on Twilight's level, reaching the target summons a star under the castle.
+  Hit it with the ball (after it has touched a flipper) to win the game.
+- **Magic shot:** points scored by the ball fill the magic meter (full at 1000). A full meter
+  fires one sparkle: it scores like the ball and can push the ball around, passes through the
+  flippers, but can't use the door or hit the star.
 
-Tune points, speeds and forces in `src/config.ts`; table geometry is in `src/table.ts`.
+## Tuning and development
+
+- Level targets, multipliers, colours and door pull: `src/levels.ts`.
+- Table layouts: `src/layouts.ts` (the shared frame and door are in `src/table.ts`).
+- Point values, speeds and forces: `src/config.ts`. Sounds: `src/sound.ts`.
+- On the dev server only, URL settings help with testing: `?level=N` starts on level N (1–6);
+  `&door=open` opens the door; `&score=N` sets the score; `&demo=won|over|transition|paused`
+  shows that screen. `score` and `demo` skip the game rules, so use them only to look at
+  screens.
+- `AUTOPLAY=1 MINUTES=6 npx vitest run src/autoplay.test.ts --silent=false` runs a simple bot on
+  every table and prints points per minute, minutes to reach each target, and time to get
+  through the open door.

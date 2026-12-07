@@ -409,15 +409,15 @@ Status: Complete
   build` OK; `curl localhost:5199 | grep "Pony Pinball"` matches.
 
 ## Phase 5: Sounds, docs and tuning
-Status: Not started
+Status: In progress (everything done except the user playtest)
 
-- [ ] `src/sound.ts`: support multi-note sounds (a list of `[freq, start, duration, type]`
+- [x] `src/sound.ts`: support multi-note sounds (a list of `[freq, start, duration, type]`
       notes). Re-voice the existing events as cuter chimes. Add jingles: `doorOpen` (rising
       arpeggio), `levelUp` (short fanfare), `victory` (longer fanfare).
-- [ ] Update `README.md`: name, levels and ponies, multiplier, door and final-target rules,
+- [x] Update `README.md`: name, levels and ponies, multiplier, door and final-target rules,
       HUD, the `?level=N` dev setting, where to tune targets (`levels.ts` / `config.ts`) and
       layouts (`layouts.ts`).
-- [ ] Tuning pass: run a headless "autoplay" estimate if useful (random flips over N simulated
+- [x] Tuning pass: run a headless "autoplay" estimate if useful (random flips over N simulated
       minutes per layout, recording points per minute) to check that targets are reachable in
       a reasonable time (roughly 2–5 minutes of play per level). Adjust `LEVEL_TARGETS` and
       record the numbers here.
@@ -430,7 +430,38 @@ Status: Not started
 - Commit: `Pony sounds, README and tuning`.
 
 ### Phase Summary
-_(write when phase completes)_
+_(Partial; finish after the playtest.)_
+- `src/sound.ts`: a sound is now a list of notes `[fromHz, toHz, at, duration, wave, volume]`
+  with an 8 ms attack and an exponential decay (`VOLUME` 0.07). Events are re-voiced as chimes;
+  new jingles `doorOpen` (7-note rising arpeggio), `levelUp` (short fanfare) and `victory`
+  (~2.1 s fanfare). `src/sound.test.ts` checks the note data and plays through a fake
+  AudioContext.
+- `README.md` rewritten for Pony Pinball (levels table, rules, door/star/pull, tuning files,
+  dev URL settings, autoplay tool).
+- Tuning: `src/autoplay.test.ts` (skipped unless `AUTOPLAY=1`) runs a bot: it flips the near
+  flipper when the ball arrives, with an 18-frame cool-down so it doesn't cradle, and
+  re-pulls any ball resting on the plunger. It has infinite balls. Results for 6 simulated
+  minutes per table:
+
+  | Level | pts/min | min to target | s to get through open door | drains/min |
+  |---|---|---|---|---|
+  | Fluttershy | 19,740 | 0.3 | 16 | 3.5 |
+  | Applejack | 25,560 | 0.5 | 25 | 3.8 |
+  | Pinkie Pie | 33,600 | 0.6 | 20 | 3.8 |
+  | Rarity | 31,910 | 1.0 | 29 | 4.7 |
+  | Rainbow Dash | 46,010 | 1.0 | 36 | 4.3 |
+  | Twilight | 47,470 | 1.3 | 56 | 3.8 |
+
+  **Targets left unchanged (5k/12k/21k/32k/45k/60k).** The plan's "2–5 minutes per level"
+  conflicts with the agreed 3 balls for the whole game: a full run is already ~7–8 minutes of
+  bot play time, and the bot drains a ball every ~15 s. Raised as an open question for the
+  playtest (options: keep, lower targets, or a bonus ball per level).
+- The bot found that after a weak launch rolls back onto the plunger there was no "hold ↓"
+  hint. The hint now shows whenever the ball rests on the plunger (status ready or playing).
+- Verification: `npx tsc --noEmit` clean; `npm test` → 9 files pass + 1 skipped (124 tests);
+  `npm run build` OK; `grep "Pony Pinball" README.md index.html` matches both. A browser
+  session with key presses (audio unlocked) showed no console exceptions. Sound can't be heard
+  headless, so the user needs to listen.
 
 ## Final Recap
 _(write when all phases complete: summary of the entire piece of work)_

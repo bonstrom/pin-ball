@@ -1168,7 +1168,12 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World) => voi
         null,
         now,
       );
-    } else if (game.status === 'ready' && world.ballOnPlunger) {
+    } else if (
+      (game.status === 'ready' || game.status === 'playing') &&
+      world.ballOnPlunger &&
+      Math.hypot(world.ball.velocity.x, world.ball.velocity.y) < 0.5
+    ) {
+      // Also after a weak launch that rolled back onto the plunger.
       ctx.globalAlpha = 0.65 + 0.35 * Math.sin(now / 250);
       ctx.fillStyle = theme.text;
       text('hold ↓ and release to launch', TABLE.centerX, 690, 16, 'center', '700', 4);
