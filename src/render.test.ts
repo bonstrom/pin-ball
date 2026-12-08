@@ -481,3 +481,33 @@ describe('issue 3a: missions', () => {
     expect(bannerStart({ kind: 'set', title: 'A', points: 1, at: 1000 }, 500)).toBe(1000);
   });
 });
+
+describe('issue 3b: pony specials', () => {
+  it.each(LEVELS.map((l, i) => [i, l.pony]))('draws level %i (%s) with its special at rest, set off, mid-way and after', async (level) => {
+    const { triggerSpecial } = await import('./specials/index');
+    const { butterfliesOf, butterflyPosition } = await import('./specials/butterflies');
+    const { HUD_SLOTS } = await import('./render/hooks');
+    const { PRISM_PILL } = await import('./render/specials/prism');
+    const draw = await renderer();
+    const world = new World();
+    world.jumpToLevel(level as number);
+    world.game.status = 'playing';
+    draws(draw, world);
+    triggerSpecial(world);
+    draws(draw, world, 10);
+    // Buttercup: a butterfly caught by a second ball (the burst, then the flutter back).
+    const flies = butterfliesOf(world);
+    if (flies) {
+      const ball = world.addBall(butterflyPosition(flies.spec, 0, world.time + 2));
+      draws(draw, world, 3);
+      world.removeBall(ball);
+    }
+    draws(draw, world, 70);
+    // Long enough for the apple to land and fade, the balloon to refill, the prism to rest and the gust to end.
+    for (let i = 0; i < 12; i++) draws(draw, world, 60);
+    // The prism's HUD pill sits in the top bar, clear of the score badge.
+    const badge = HUD_SLOTS.badge;
+    expect(PRISM_PILL.y + PRISM_PILL.h).toBeLessThanOrEqual(TABLE.hudHeight);
+    expect(PRISM_PILL.y >= badge.y + badge.h || PRISM_PILL.x >= badge.x + badge.w).toBe(true);
+  });
+});

@@ -163,6 +163,7 @@ const BUTTERCUP: Layout = {
   rollovers: [ORBIT_LANE.rollover, RIGHT_FUNNEL.rollover],
   walls: [...DEFLECTORS, ...ORBIT_LANE.walls, ...RIGHT_FUNNEL.walls],
   bumperStyle: 'flower',
+  special: { kind: 'butterflies', area: { x: 140, y: 350, w: 300, h: 85 }, count: 3 },
   saucers: [{ id: 'side-saucer', x: 462, y: 388, r: 17, kick: pt(-6, -1) }],
   ramps: [
     ramp(
@@ -200,6 +201,7 @@ const CIDER: Layout = {
   rollovers: [ORBIT_LANE.rollover, RIGHT_FUNNEL.rollover],
   walls: [...DEFLECTORS, ...ORBIT_LANE.walls, ...RIGHT_FUNNEL.walls],
   bumperStyle: 'apple',
+  special: { kind: 'apple', tree: [0, 1, 2], everyHits: 8, x0: 165, x1: 225, fromY: 345, toY: 640 },
   spinners: [{ id: 'lane', x: 405, y: 236, angle: 0, width: 38 }],
   saucers: [{ id: 'tree', x: 112, y: 172, r: 17, kick: pt(6.5, 2.5) }],
   movers: [{ id: 'middle', path: [pt(265, 382), pt(385, 382)], periodMs: 4200, w: 46, h: 24 }],
@@ -243,6 +245,7 @@ const CONFETTI: Layout = {
     ...RIGHT_FUNNEL.walls,
   ],
   bumperStyle: 'balloon',
+  special: { kind: 'balloon', at: pt(68, 528), r: 17, topY: 200, release: pt(4, -1.5) },
   spinners: [{ id: 'funnel', x: 200, y: 236, angle: 0, width: 38 }],
   movers: [
     { id: 'left-mover', path: [pt(150, 420), pt(250, 420)], periodMs: 3600, w: 36, h: 20 },
@@ -283,6 +286,7 @@ const CRYSTAL: Layout = {
   rollovers: [ORBIT_LANE.rollover, RIGHT_FUNNEL.rollover],
   walls: [...DEFLECTORS, ...ORBIT_LANE.walls, ...RIGHT_FUNNEL.walls],
   bumperStyle: 'gem',
+  special: { kind: 'prism', at: pt(185, 160), r: 18 },
   saucers: [{ id: 'gem-saucer', x: 278, y: 405, r: 17, kick: pt(1.5, -6) }],
   ramps: [
     ramp(
@@ -340,6 +344,7 @@ const GALE: Layout = (() => {
       ...polyline([pt(500, 140), pt(332, 178)], 8),
     ],
     bumperStyle: 'cloud',
+    special: { kind: 'wind', maxY: 620, streaks: [{ x: 130, y: 290, w: 75, h: 140 }, { x: 405, y: 290, w: 90, h: 140 }] },
     spinners: [
       { id: 'funnel', x: 300, y: 270, angle: 0, width: 50 },
       { id: 'orbit', x: 45, y: 255, angle: 0, width: 38 },
@@ -380,6 +385,7 @@ const NOVA: Layout = {
   rollovers: [ORBIT_LANE.rollover, RIGHT_FUNNEL.rollover],
   walls: [...DEFLECTORS, ...ORBIT_LANE.walls, ...RIGHT_FUNNEL.walls],
   bumperStyle: 'star',
+  special: { kind: 'magnet', at: pt(300, 290), r: 70, orbit: 40 },
   saucers: [{ id: 'star-saucer', x: 140, y: 320, r: 17, kick: pt(5, -2) }],
   spinners: [{ id: 'lane', x: 405, y: 236, angle: 0, width: 38 }],
   movers: [{ id: 'orbit-mover', path: [pt(320, 385), pt(380, 385)], periodMs: 3400, w: 40, h: 22 }],

@@ -81,6 +81,14 @@ const DEFINED: Partial<Record<GameEvent, Note[]>> = {
   missionProgress: [note(A5, 0, 0.06, 'sine', 0.5), note(D6, 0.05, 0.09, 'sine', 0.45)],
   missionDone: [...arpeggio([E5, A5, D6, G6], 0.08, 0.16, 'triangle', 0.85), note(D6, 0.32, 0.4, 'sine', 0.6), note(G6, 0.32, 0.4, 'sine', 0.4)],
   missionSetDone: [...arpeggio([C5, G5, C6, E6, G6, C7], 0.09, 0.18, 'triangle', 0.85), note(E7, 0.54, 0.5, 'sine', 0.5)],
+  // Pony specials (issue 3b): short and quieter than the table's own hits.
+  butterfly: [note(E7, 0, 0.05, 'sine', 0.4), note(C7, 0.04, 0.05, 'sine', 0.35), note(E7, 0.08, 0.08, 'sine', 0.3)],
+  appleDrop: [note(900, 0, 0.12, 'sine', 0.35, 500)],
+  appleCatch: [note(240, 0, 0.06, 'triangle', 0.5, 160), ...arpeggio([C6, E6, G6], 0.05, 0.1, 'sine', 0.45)],
+  balloon: [note(C5, 0, 0.5, 'sine', 0.4, C6)],
+  prism: [...arpeggio([E6, G6, C7, E7], 0.045, 0.12, 'sine', 0.4)],
+  gust: [note(180, 0, 0.6, 'triangle', 0.18, 120)],
+  magnet: [note(G5, 0, 0.28, 'sine', 0.35, G6)],
 };
 
 const SILENCE: Note[] = [];

@@ -8,7 +8,8 @@
  *   &ramp=1 serves the ball at the first ramp's mouth, fast enough to go up (issue 1a);
  *   &multiball=1 starts a multiball right after the first launch;
  *   &bonus=N shows the ball bonus count-up for N points;
- *   &difficulty=easy|normal|hard plays on that difficulty (issue 2b).
+ *   &difficulty=easy|normal|hard plays on that difficulty (issue 2b);
+ *   &special=now sets the table's pony special off at once (issue 3b).
  * Any setting in the URL skips the start card (src/main.ts).
  */
 import { parseDifficulty } from './difficulty';
@@ -19,6 +20,7 @@ import { startMultiballAfterLaunch } from './multiball';
 import { showBonusDemo } from './scoring-extras';
 import { finishNextMission, startOnMission } from './missions-feature';
 import { board } from './score-board';
+import { triggerSpecial } from './specials/index';
 import type { World } from './world';
 
 export type DevSetting = (world: World, value: string) => void;
@@ -82,6 +84,9 @@ export const DEV_SETTINGS: Record<string, DevSetting> = {
   },
   missiondone: (world, value) => {
     if (value === '1') finishNextMission(world);
+  },
+  special: (world, value) => {
+    if (value === 'now') triggerSpecial(world);
   },
 };
 

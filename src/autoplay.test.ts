@@ -170,6 +170,8 @@ const COLUMNS: { title: string; value: (run: Run) => string }[] = [
   { title: `target(${DIFFICULTY})`, value: (r) => String(r.target) },
   { title: 'missions/10min(1,2,3)', value: (r) => ['mission1', 'mission2', 'mission3'].map((k) => per10(r, k)).join('/') },
   { title: 'multiballs/10min', value: (r) => per10(r, 'multiballs') },
+  { title: 'specials/min', value: (r) =>
+      (((['butterfly', 'appleDrop', 'balloon', 'prism', 'gust', 'magnet'].reduce((n, k) => n + (r.toys.shots[k] ?? 0), 0)) * 60 * FPS) / Math.max(1, r.toys.frames)).toFixed(1) },
 ];
 
 /** Issue 3a: a door-shut count per 10 minutes on the level. */

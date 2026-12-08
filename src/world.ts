@@ -67,7 +67,14 @@ export type GameEvent =
   | 'bonusDone'
   | 'missionProgress'
   | 'missionDone'
-  | 'missionSetDone';
+  | 'missionSetDone'
+  | 'butterfly'
+  | 'appleDrop'
+  | 'appleCatch'
+  | 'balloon'
+  | 'prism'
+  | 'gust'
+  | 'magnet';
 
 /** The pause between the ball going through the door and the next table appearing. */
 export interface Transition {

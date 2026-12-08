@@ -9,6 +9,7 @@ import { toys } from '../toys';
 import { multiball } from '../multiball';
 import { scoringExtrasFeature } from '../scoring-extras';
 import { missions } from '../missions-feature';
+import { SPECIALS } from '../specials/index';
 
 export const FEATURES: Feature[] = [
   ramps,
@@ -16,4 +17,5 @@ export const FEATURES: Feature[] = [
   multiball,
   scoringExtrasFeature,
   missions,
+  ...SPECIALS,
 ];

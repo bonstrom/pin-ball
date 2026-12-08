@@ -89,9 +89,29 @@ export interface Layout {
   spinners?: SpinnerSpec[];
   saucers?: SaucerSpec[];
   movers?: MoverSpec[];
-  /** The pony special on this table (issue 3b replaces this with its tagged union). */
-  special?: { kind: string };
+  /** The pony special on this table (issue 3b), inside the table's `SPECIAL_ZONES` entry. */
+  special?: SpecialSpec;
 }
+
+/**
+ * One pony special per table (issue 3b; the rules live in `src/specials/`). None is a body the ball
+ * bounces off: each one is a sensor or a force worked out from positions, inside its zone.
+ */
+export type SpecialSpec =
+  /** Butterflies drifting on slow curves inside `area`; the ball (or the sparkle) catches them. */
+  | { kind: 'butterflies'; area: { x: number; y: number; w: number; h: number }; count: number }
+  /** Every `everyHits`-th ball hit on the bumpers `tree` drops an apple from `fromY` to `toY`, between `x0` and `x1`. */
+  | { kind: 'apple'; tree: number[]; everyHits: number; x0: number; x1: number; fromY: number; toY: number }
+  /** A balloon tied at `at` lifts a touching ball to `topY` and lets it go with `release`. */
+  | { kind: 'balloon'; at: Point; r: number; topY: number; release: Point }
+  /** A prism at `at` that the ball (or the sparkle) rolls over to light double points. */
+  | { kind: 'prism'; at: Point; r: number }
+  /** Wind gusts over the table above `maxY`; `streaks` are where the streaks are drawn. */
+  | { kind: 'wind'; maxY: number; streaks: { x: number; y: number; w: number; h: number }[] }
+  /** A star magnet at `at` pulling balls within `r` into an orbit of radius `orbit`. */
+  | { kind: 'magnet'; at: Point; r: number; orbit: number };
+
+export type SpecialKind = SpecialSpec['kind'];
 
 export type BumperStyle = 'flower' | 'apple' | 'balloon' | 'gem' | 'cloud' | 'star';
 

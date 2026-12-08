@@ -112,7 +112,8 @@ describe.each(LEVELS.map((l, i) => [i, l.pony] as const))('level %i (%s) table',
         const done = run(world, 20 * FPS, {}, () => {
           if (world.game.ballsLeft < 3) return true;
           const v = world.ball.velocity;
-          still = Math.hypot(v.x, v.y) < 0.05 ? still + 1 : 0;
+          // A ball held by a saucer or carried by Confetti's balloon (1.5 s, issue 3b) is not resting.
+          still = Math.hypot(v.x, v.y) < 0.05 && world.balls[0]!.state === 'live' ? still + 1 : 0;
           return still > FPS;
         });
         expect(done && world.game.ballsLeft < 3, `stuck from (${x}, ${y}) at ${JSON.stringify(world.ball.position)}`).toBe(
