@@ -17,6 +17,7 @@ design; the work itself is split into the issue files in `plans/pinball-upgrade/
 | Scoring extras | Skill shot from the plunger, combos for shots in a row, end-of-ball bonus count-up. |
 | Pony specials | Buttercup: butterflies that flutter across the table as moving targets. Cider: hitting the tree bumpers shakes loose a falling apple worth a bonus if the ball catches it. Confetti: a balloon that grabs the ball and lifts it to the top. Crystal: a prism that lights double points for a few seconds. Gale: wind gusts that push the ball sideways, shown with streaks. Nova: a star magnet that swings the ball around it. Small changes are fine if one plays badly; record the change. |
 | Difficulty | Harder than today: targets raised so the later levels need missions to finish in reasonable time. |
+| Difficulty choice | Easy / Normal / Hard picked on a start card and on the end cards; it changes only the level targets. Easy = today's targets. One high-score table per difficulty, shown as tabs (added 2026-12-08, issue 12). |
 | High scores | Top 10 with three initials, in this browser only, pre-filled with the last initials used. |
 | Music | One gentle tune per pony, made in code, with a mute button that is remembered and silences music and sound effects. |
 | Delivery | Commit and push each issue on `main`; deploy to the live site only at the end, after the user approves it locally. |
@@ -39,7 +40,8 @@ design; the work itself is split into the issue files in `plans/pinball-upgrade/
 - Skill shot: hitting a lit lane or target straight from the plunger, before touching a flipper.
 - Mission awards, combos and the end-of-ball bonus count towards the door and are multiplied by
   the level number.
-- 3 balls, +1 per door and the 10 s ball saver stay as they are; only the targets go up.
+- 3 balls, +1 per door and the 10 s ball saver stay as they are; only the targets go up. This
+  holds on every difficulty: Easy, Normal and Hard differ only in their targets.
 - Targets are tuned with the autoplay bot and the numbers are recorded in issue 11.
 
 **High scores and music**
@@ -50,7 +52,7 @@ design; the work itself is split into the issue files in `plans/pinball-upgrade/
   effects (confirmed by the user 2026-12-08).
 
 **Out of scope**
-- Nudge and tilt, level select or saved progress, an online leaderboard, a raised mini-playfield,
+- Nudge and tilt, level select or saved progress, difficulty changes other than targets, an online leaderboard, a raised mini-playfield,
   new ponies or levels.
 
 ## Issues and running them in parallel
@@ -67,6 +69,7 @@ Each issue is one phase with its own checkboxes, verification plan and summary.
 | 06 | `06-high-scores.md` | 1 | 01 |
 | 07 | `07-music.md` | 1 | 01 |
 | 08 | `08-table-layouts.md` | 2 | 02, 03 |
+| 12 | `12-difficulty.md` | 2 | 01, 06 |
 | 09 | `09-missions.md` | 3 | 04, 05, 08 |
 | 10 | `10-pony-specials.md` | 3 | 03, 08 |
 | 11 | `11-tuning-docs-deploy.md` | 4 | all |
@@ -76,8 +79,9 @@ Each issue is one phase with its own checkboxes, verification plan and summary.
   feature modules, draw hooks) that let the later issues each work mostly in their own files.
 - **Wave 1 is six issues in parallel.** Issues 02 and 03 build mechanics and prove them on one
   assigned table each (02 on Buttercup, 03 on Cider); they do not redesign the other tables.
-- **Wave 2 is one issue on purpose:** placing ramps and toys on all six tables has to be done by
-  one head, or elements end up on top of each other.
+- **Wave 2:** placing ramps and toys on all six tables (08) has to be done by one head, or
+  elements end up on top of each other. Issue 12 (difficulty) runs beside it: it works on
+  levels, game state, cards and high scores, not on the table layouts.
 - **Wave 3 is two in parallel**, then wave 4 finishes alone.
 
 ### How to run a wave in parallel
@@ -120,6 +124,7 @@ Each issue is one phase with its own checkboxes, verification plan and summary.
 | 09 | Missions | Not started |
 | 10 | Pony specials | Not started |
 | 11 | Tuning, docs, deploy | Not started |
+| 12 | Difficulty choice | Not started |
 
 ## Final Recap
 _(write when all issues complete: summary of the entire piece of work)_
