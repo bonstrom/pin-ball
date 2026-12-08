@@ -115,8 +115,9 @@ describe('zone list', () => {
   }
 
   it('gives the same zone as before for a grid of points', () => {
-    // Issue 1f added the `mute` zone in the top right of the HUD (tested above); without it nothing changed.
-    const withoutMute = ZONES.filter((z) => z.zone !== 'mute');
+    // Issues 1f and 4a added the `mute` and `colorMode` zones in the top right of the HUD (tested
+    // above); without them nothing changed.
+    const withoutMute = ZONES.filter((z) => z.zone !== 'mute' && z.zone !== 'colorMode');
     let points = 0;
     for (let x = -20; x <= TABLE.width + 20; x += 5) {
       for (let y = -TABLE.hudHeight; y <= TABLE.height + 120; y += 5) {
@@ -236,5 +237,38 @@ describe('difficulty picker and high-score tab zones (issue 2b)', () => {
     // With no card up, a mouse click on the table is still ignored.
     target.dispatchEvent(Object.assign(new Event('pointerdown', { cancelable: true }), { clientX: 300, clientY: 400, pointerId: 96, pointerType: 'mouse' }));
     expect(touch.takeTaps()).toEqual([]);
+  });
+});
+
+describe('the sun / moon icon (issue 4a)', () => {
+  // The `mode` slot of the HUD (x 538..560, y 2..22) is table y -68..-48.
+  it('switches from the icon, left of the mute icon, before the pause zone, on every card', () => {
+    for (const [x, y] of [[538, -68], [549, -58], [560, -48], [540, -42]]) expect(zoneAt(x, y), `${x},${y}`).toBe('colorMode');
+    const index = (zone: string) => ZONES.findIndex((z) => z.zone === zone);
+    expect(index('colorMode')).toBeGreaterThan(index('mute'));
+    expect(index('colorMode')).toBeLessThan(index('pause'));
+    for (const view of ['title', 'entering', 'shown'] as const) {
+      expect(zoneAt(549, -58, [...CARD_ZONES[view], ...ENTRY_ZONES, ...ZONES])).toBe('colorMode');
+    }
+    // The difficulty tag (x 476..532) and the lower half of the bar still pause.
+    expect(zoneAt(530, -58)).toBe('pause');
+    expect(zoneAt(549, -20)).toBe('pause');
+  });
+
+  it('does not overlap the mute zone', () => {
+    const mute = ZONES.find((z) => z.zone === 'mute')!;
+    const mode = ZONES.find((z) => z.zone === 'colorMode')!;
+    for (let x = 500; x <= TABLE.width + 20; x += 0.5) {
+      for (let y = -TABLE.hudHeight; y < 0; y += 1) expect(mute.contains(x, y) && mode.contains(x, y), `${x},${y}`).toBe(false);
+    }
+    // Every x stays below 562, where the mute zone starts.
+    for (let y = -TABLE.hudHeight; y < 0; y += 2) expect(mode.contains(562, y)).toBe(false);
+  });
+
+  it('a tap on the icon is reported as a colorMode tap, also from a mouse', () => {
+    const { touch, down, target } = touchScreen();
+    down(549, -58)();
+    target.dispatchEvent(Object.assign(new Event('pointerdown', { cancelable: true }), { clientX: 549, clientY: -58, pointerId: 97, pointerType: 'mouse' }));
+    expect(touch.takeTaps()).toEqual(['colorMode', 'colorMode']);
   });
 });

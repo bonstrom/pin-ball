@@ -3,6 +3,7 @@
  * still works without it, so every access is wrapped. Later issues add their keys to `KEYS`.
  */
 
+import { parseColorMode, type ColorMode } from './color-mode';
 import { parseDifficulty, type Difficulty } from './difficulty';
 import { insert, parseTables, serializeTables, type ScoreTables } from './high-scores';
 
@@ -17,6 +18,8 @@ export const KEYS = {
   muted: 'pinball.muted',
   /** The difficulty last picked: `easy`, `normal` or `hard`. */
   difficulty: 'pinball.difficulty',
+  /** The colour mode the player picked: `light` or `dark`; missing = follow the device (issue 4a). */
+  colorMode: 'pinball.colorMode',
 } as const;
 
 /** The stored string, or null when missing or storage is unavailable. */
@@ -83,4 +86,13 @@ export function loadInitials(): string | null {
 
 export function saveInitials(initials: string): void {
   save(KEYS.initials, initials);
+}
+
+/** The colour mode the player picked, or null (nothing saved, or an unknown value): follow the device. */
+export function loadColorMode(): ColorMode | null {
+  return parseColorMode(load(KEYS.colorMode));
+}
+
+export function saveColorMode(mode: ColorMode): void {
+  save(KEYS.colorMode, mode);
 }

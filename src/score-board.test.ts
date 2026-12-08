@@ -350,4 +350,20 @@ describe('difficulty and one table per difficulty (issue 2b)', () => {
     board.update(overOn('hard', 0), k.input, NONE, 7 + ENTRY_LOCK_MS);
     expect([board.choice, board.tab]).toEqual(['hard', 'hard']);
   });
+
+  it('a tap on the sun / moon icon (issue 4a) neither starts a game nor counts as a card tap', () => {
+    const { store } = tablesStore();
+    const k = keys();
+    const board = new ScoreBoard(store, () => 'd');
+    board.showTitle();
+    const game = createGameState();
+    expect(board.update(game, k.input, ['colorMode'], 0)).toBe(false);
+    expect(board.phase).toBe('title');
+    expect(board.update(game, k.input, ['none'], 1)).toBe(true);
+    // The finished end card waits for a tap on the card, not on the icon.
+    board.update(overOn('easy', 0), k.input, NONE, 2);
+    board.update(overOn('easy', 0), k.input, NONE, 3 + SAVED_LOCK_MS + ENTRY_LOCK_MS);
+    expect(board.update(overOn('easy', 0), k.input, ['colorMode'], 4 + SAVED_LOCK_MS + ENTRY_LOCK_MS)).toBe(false);
+    expect(board.update(overOn('easy', 0), k.input, ['none'], 5 + SAVED_LOCK_MS + ENTRY_LOCK_MS)).toBe(true);
+  });
 });

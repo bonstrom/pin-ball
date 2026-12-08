@@ -13,6 +13,7 @@ import { drawSymbol } from '../symbols';
 import { mix, rgba } from '../theme';
 import { HUD_SLOTS, type Drawing, type DrawFrame, type DrawHook } from './hooks';
 
+/** Text on an accent-filled button or dot: the same in both modes. */
 const WHITE = '#ffffff'; // mode-independent
 
 /**
@@ -43,13 +44,13 @@ export function drawButtonRow(c: CanvasRenderingContext2D, f: DrawFrame, y: numb
   });
 }
 
-/** The white card with the pony-coloured border (the look of the end cards). */
+/** The card (white by day, deep by night) with the pony-coloured border (the look of the end cards). */
 function drawCardBox(c: CanvasRenderingContext2D, f: DrawFrame, top: number, height: number): void {
   const { kit, theme } = f;
   const x = TABLE.centerX - 240;
   const w = 480;
   kit.glow(c, theme.accent, 24, 0.6);
-  c.fillStyle = WHITE;
+  c.fillStyle = theme.card;
   c.beginPath();
   c.roundRect(x, top, w, height, 22);
   c.fill();
@@ -95,7 +96,7 @@ function drawStartCard(c: CanvasRenderingContext2D, f: DrawFrame): void {
 
   const touching = f.touch?.enabled;
   text(touching ? 'Tap a difficulty to choose it' : 'Choose with ← → or 1 2 3', top + h - 86, 14, rgba(theme.text, 0.6), '700');
-  text(touching ? 'Tap to start' : 'Press Enter to start', top + h - 44, 20, mix(theme.text, WHITE, 0.25 + 0.25 * Math.sin(now / 300)), '900');
+  text(touching ? 'Tap to start' : 'Press Enter to start', top + h - 44, 20, mix(theme.text, theme.card, 0.25 + 0.25 * Math.sin(now / 300)), '900');
 }
 
 /** The picker on a finished end card: the difficulty of the next game. */

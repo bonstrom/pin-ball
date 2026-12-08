@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { KEYS, load, loadHighScore, save, saveHighScore } from './storage';
+import { KEYS, load, loadColorMode, loadHighScore, save, saveColorMode, saveHighScore } from './storage';
 
 const g = globalThis as Record<string, unknown>;
 
@@ -35,5 +35,20 @@ describe('storage', () => {
     expect(loadHighScore()).toBe(0);
     delete g.localStorage;
     expect(load('x')).toBeNull();
+  });
+
+  it('keeps the colour mode under pinball.colorMode; missing or bad values mean follow the device (issue 4a)', () => {
+    const store = new Map<string, string>();
+    g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) };
+    expect(loadColorMode()).toBeNull();
+    saveColorMode('dark');
+    expect(store.get('pinball.colorMode')).toBe('dark');
+    expect(loadColorMode()).toBe('dark');
+    saveColorMode('light');
+    expect(loadColorMode()).toBe('light');
+    store.set(KEYS.colorMode, 'purple');
+    expect(loadColorMode()).toBeNull();
+    delete g.localStorage;
+    expect(loadColorMode()).toBeNull();
   });
 });

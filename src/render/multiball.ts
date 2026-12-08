@@ -39,7 +39,7 @@ const banner: DrawHook = (c, { world, theme, kit, now }) => {
   const bw = 262;
   const bh = 92;
   kit.glow(c, theme.magic, 20, 0.8);
-  c.fillStyle = rgba(WHITE, 0.92);
+  c.fillStyle = rgba(theme.card, 0.92);
   c.beginPath();
   c.roundRect(-bw / 2, -bh / 2, bw, bh, 26);
   c.fill();
@@ -66,7 +66,7 @@ const badge: DrawHook = (c, { world, theme, kit, now }) => {
   c.beginPath();
   c.roundRect(x, y, w, h, h / 2);
   c.fill();
-  c.fillStyle = WHITE;
+  c.fillStyle = WHITE; // on the accent badge, both modes
   kit.text(c, `×${MULTIBALL.multiplier}`, x + w / 2, y + h / 2 + 0.5, 11, 'center', '900');
 };
 

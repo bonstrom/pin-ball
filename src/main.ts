@@ -1,6 +1,7 @@
+import { ColorModeSetting, type ColorMode } from './color-mode';
 import { TABLE } from './config';
 import { readControls } from './controls';
-import { applyDevSettings } from './dev';
+import { applyDevSettings, devColorMode } from './dev';
 import { setDifficulty, togglePause } from './game-state';
 import { Input } from './input';
 import { isMuted, setAway, setMuted, setPaused, setTempoScale, setTrack } from './music';
@@ -9,7 +10,7 @@ import { startPerfOverlay } from './perf-overlay';
 import { createRenderer, startLoop } from './render';
 import { audioLatencyMs, play, unlockAudio } from './sound';
 import { board } from './score-board';
-import { KEYS, load, save } from './storage';
+import { KEYS, load, loadColorMode, save, saveColorMode } from './storage';
 import { TouchInput } from './touch';
 import { winCount } from './win-count';
 import { World } from './world';
@@ -22,6 +23,25 @@ board.showTitle();
 // Dev only, for testing and screenshots: the URL settings in src/dev.ts. Any of them skips the start card.
 if (import.meta.env.DEV && applyDevSettings(world, location.search) && board.phase === 'title') board.phase = 'idle';
 setMuted(load(KEYS.muted) === '1');
+
+// Light or dark (issue 4a): the device setting until the player picks one with L or the sun / moon icon.
+const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+const colorMode = new ColorModeSetting({ load: loadColorMode, save: saveColorMode }, darkQuery?.matches ?? false, devColorMode.forced);
+/** The browser's bar colour on phones, per mode (the middle of the page gradient in index.html). */
+const PAGE_BAR: Record<ColorMode, string> = { light: '#e9ddff', dark: '#1a1230' }; // one per mode, as in index.html
+/** The page around the canvas follows the mode (the CSS in index.html), and so do the phone's bars. */
+const showMode = () => {
+  const mode = colorMode.mode;
+  const root = document.documentElement;
+  root.classList.toggle('dark', mode === 'dark');
+  root.style.colorScheme = mode;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PAGE_BAR[mode]);
+};
+darkQuery?.addEventListener?.('change', (e) => {
+  colorMode.deviceChanged(e.matches);
+  showMode();
+});
+showMode();
 
 // The music plays only while the tab is visible and the window has focus.
 const updateAway = () => setAway(document.hidden || !document.hasFocus());
@@ -84,10 +104,14 @@ startLoop(
       setMuted(!isMuted());
       save(KEYS.muted, isMuted() ? '1' : '0');
     }
+    if (input.takePress('KeyL') || taps.includes('colorMode')) {
+      colorMode.toggle();
+      showMode();
+    }
     // P is taken on the start card too, but does nothing there (the game has not started).
     const onTitle = board.phase === 'title';
     const pausePressed = input.takePress('KeyP');
-    if (!onTitle && (pausePressed || taps.includes('pause') || (world.game.status === 'paused' && taps.some((zone) => zone !== 'mute')))) {
+    if (!onTitle && (pausePressed || taps.includes('pause') || (world.game.status === 'paused' && taps.some((zone) => zone !== 'mute' && zone !== 'colorMode')))) {
       togglePause(world.game);
     }
     // The start card and the high-score tables: initials first when the score makes it; true starts a new game.
@@ -133,6 +157,6 @@ startLoop(
     }
     flippersBefore = { left: controls.left, right: controls.right };
   },
-  () => draw(world, touch),
+  () => draw(world, touch, colorMode.mode),
   perf,
 );

@@ -27,7 +27,7 @@ function drawBackdrop(c: CanvasRenderingContext2D, { world, theme, kit }: DrawFr
     c.moveTo(path[0]!.x, path[0]!.y);
     for (const p of path.slice(1)) c.lineTo(p.x, p.y);
     c.stroke();
-    c.strokeStyle = rgba(WHITE, 0.5);
+    c.strokeStyle = rgba(theme.highlight, 0.5);
     c.lineWidth = 1;
     c.stroke();
     for (const p of [path[0]!, path[path.length - 1]!]) {
@@ -51,7 +51,7 @@ function drawBackdrop(c: CanvasRenderingContext2D, { world, theme, kit }: DrawFr
     c.beginPath();
     c.arc(x, y, r, Math.PI * 0.75, Math.PI * 1.75);
     c.stroke();
-    c.strokeStyle = rgba(WHITE, 0.9);
+    c.strokeStyle = rgba(theme.highlight, 0.9);
     c.beginPath();
     c.arc(x, y, r, Math.PI * 1.75, Math.PI * 2.75);
     c.stroke();

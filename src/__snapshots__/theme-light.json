@@ -1,0 +1,121 @@
+[
+  {
+    "bgTop": "#fffcef",
+    "bgBottom": "#fff7cb",
+    "walls": [
+      "#edaaca",
+      "#e790bb"
+    ],
+    "outline": "#9c7387",
+    "bumper": "#ff8fc4",
+    "bumperRing": "#f3afcf",
+    "sling": "#f297c4",
+    "target": "#f38abc",
+    "rollover": "#ffbfdd",
+    "paddle": "#f1e1a2",
+    "accent": "#ff8fc4",
+    "magic": "#ffabd3",
+    "text": "#8a5a72",
+    "hud": "#fffdf4"
+  },
+  {
+    "bgTop": "#fff7eb",
+    "bgBottom": "#ffdbac",
+    "walls": [
+      "#ebd18d",
+      "#e4be6d"
+    ],
+    "outline": "#8e6545",
+    "bumper": "#e8434c",
+    "bumperRing": "#f2d994",
+    "sling": "#f1cb76",
+    "target": "#dd4448",
+    "rollover": "#ffebaa",
+    "paddle": "#efb062",
+    "accent": "#e8434c",
+    "magic": "#ee7279",
+    "text": "#7a4a24",
+    "hud": "#fff9f1"
+  },
+  {
+    "bgTop": "#fff5fa",
+    "bgBottom": "#ffd5eb",
+    "walls": [
+      "#ed58a3",
+      "#d33d88"
+    ],
+    "outline": "#9c4e7a",
+    "bumper": "#4fc3f7",
+    "bumperRing": "#f35aa7",
+    "sling": "#dc3f8d",
+    "target": "#55b4e8",
+    "rollover": "#ff6fb6",
+    "paddle": "#f1a3cd",
+    "accent": "#4fc3f7",
+    "magic": "#7bd2f9",
+    "text": "#8a2f63",
+    "hud": "#fff8fc"
+  },
+  {
+    "bgTop": "#f9f7ff",
+    "bgBottom": "#f6f5fd",
+    "walls": [
+      "#7259be",
+      "#5842a2"
+    ],
+    "outline": "#625492",
+    "bumper": "#5ec8f2",
+    "bumperRing": "#755bc2",
+    "sling": "#5a43a6",
+    "target": "#5cb9e7",
+    "rollover": "#876fce",
+    "paddle": "#e2e0ec",
+    "accent": "#5ec8f2",
+    "magic": "#86d6f5",
+    "text": "#46367f",
+    "hud": "#fbf9ff"
+  },
+  {
+    "bgTop": "#f3fbff",
+    "bgBottom": "#caecfb",
+    "walls": [
+      "#cf444c",
+      "#d46c3e",
+      "#dcdea7",
+      "#58ad54",
+      "#1f8ec6",
+      "#5d3587"
+    ],
+    "outline": "#43708e",
+    "bumper": "#ee4144",
+    "bumperRing": "#da4349",
+    "sling": "#643188",
+    "target": "#da4349",
+    "rollover": "#f05457",
+    "paddle": "#8fcce8",
+    "accent": "#ee4144",
+    "magic": "#f27173",
+    "text": "#22577a",
+    "hud": "#f7fcff"
+  },
+  {
+    "bgTop": "#f9f5ff",
+    "bgBottom": "#e5cff5",
+    "walls": [
+      "#2d3786",
+      "#643b97",
+      "#d24493"
+    ],
+    "outline": "#58457d",
+    "bumper": "#ed4a9b",
+    "bumperRing": "#2d3888",
+    "sling": "#e44898",
+    "target": "#db4696",
+    "rollover": "#404e98",
+    "paddle": "#bd96d8",
+    "accent": "#ed4a9b",
+    "magic": "#f277b4",
+    "text": "#3b2466",
+    "hud": "#fbf8ff"
+  }
+]

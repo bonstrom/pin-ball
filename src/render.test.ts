@@ -511,3 +511,169 @@ describe('issue 3b: pony specials', () => {
     expect(PRISM_PILL.y >= badge.y + badge.h || PRISM_PILL.x >= badge.x + badge.w).toBe(true);
   });
 });
+
+describe('issue 4a: light and dark mode', () => {
+  const touch: TouchView = { enabled: true, isDown: () => false };
+
+  it.each(LEVELS.map((l, i) => [i, l.pony]))('draws level %i (%s) in the dark, closed, open, with its special and a multiball', async (level) => {
+    const { triggerSpecial } = await import('./specials/index');
+    const { startMultiball } = await import('./multiball');
+    const draw = await renderer();
+    const world = new World();
+    world.jumpToLevel(level as number);
+    const dark = (frames = 3) => {
+      calls = 0;
+      for (let i = 0; i < frames; i++) {
+        world.step(NO_CONTROLS);
+        draw(world, touch, 'dark');
+      }
+      expect(calls).toBeGreaterThan(100);
+    };
+    dark();
+    world.game.status = 'playing';
+    world.forceDoorOpen();
+    triggerSpecial(world);
+    startMultiball(world);
+    dark(60);
+  });
+
+  it('draws every card in the dark: start, pause, transition, game over and win with their tables and the entry, the win count-up', async () => {
+    const { board } = await import('./score-board');
+    const draw = await renderer();
+    const frames = (world: World, n = 3) => {
+      calls = 0;
+      for (let i = 0; i < n; i++) {
+        world.step(NO_CONTROLS);
+        draw(world, touch, 'dark');
+      }
+      expect(calls).toBeGreaterThan(100);
+    };
+    board.showTitle();
+    frames(new World());
+    board.phase = 'idle';
+    const paused = new World();
+    paused.game.status = 'paused';
+    frames(paused);
+    const moving = new World();
+    moving.transition = { toLevel: 3, untilMs: moving.time + 1e6 };
+    frames(moving);
+    const sample = Array.from({ length: 10 }, (_, i) => ({ initials: 'AB', score: 1000 - i, level: i % 6, won: i === 0, date: 'd' }));
+    for (const status of ['gameOver', 'won'] as const) {
+      for (const phase of ['shown', 'entering', 'saved'] as const) {
+        const world = new World();
+        world.game.status = status;
+        world.game.score = 5000;
+        board.tables = { easy: [...sample], normal: [...sample], hard: [] };
+        board.phase = phase;
+        board.rank = phase === 'saved' ? 0 : -1;
+        frames(world, 2);
+      }
+    }
+    board.phase = 'idle';
+    const final = new World();
+    final.jumpToLevel(FINAL_LEVEL);
+    final.forceDoorOpen();
+    final.game.status = 'playing';
+    win(final.game, 2700);
+    frames(final, 60);
+  });
+
+  it('the backdrop is dark by night (average brightness under 35 %) and light by day (over 65 %)', async () => {
+    const { themeFor } = await import('./theme');
+    // The backdrop's big fills by the share of the 600 x 970 view they cover: the playfield
+    // gradient (about 75 %), the cabinet around it (about 18 %) and the HUD panel (7 %).
+    const brightness = (color: string) => {
+      const n = parseInt(color.slice(1), 16);
+      return (((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255)) / 3 / 255;
+    };
+    for (const level of LEVELS) {
+      for (const mode of ['light', 'dark'] as const) {
+        const t = themeFor(level, mode);
+        const field = (brightness(t.bgTop) + brightness(t.bgBottom)) / 2;
+        const hud = (brightness(t.hud) + brightness(t.hudBottom)) / 2;
+        const average = 0.75 * field + 0.18 * brightness(t.cabinet) + 0.07 * hud;
+        if (mode === 'dark') expect(average, `${level.pony} dark`).toBeLessThan(0.35);
+        else expect(average, `${level.pony} light`).toBeGreaterThan(0.65);
+      }
+    }
+  });
+
+  it('switching the mode rebuilds the backdrop, the glass and the cached sprites once, also mid-ball and while paused', async () => {
+    const { createRenderer } = await import('./render');
+    const { DRAW_HOOKS } = await import('./render/index');
+    const { triggerSpecial } = await import('./specials/index');
+    // Calls per canvas: the frame's own canvas first, then the backdrop, the glass and every sprite (rails, specials).
+    const perCanvas: number[] = [];
+    const g = globalThis as Record<string, unknown>;
+    const before = g.document;
+    const counting = () => {
+      const i = perCanvas.push(0) - 1;
+      const store: Record<string | symbol, unknown> = {};
+      const gradient = { addColorStop: () => undefined };
+      const ctx = new Proxy(store, {
+        get: (target, prop) =>
+          prop in target
+            ? target[prop]
+            : () => {
+                perCanvas[i]!++;
+                return gradient;
+              },
+        set: (target, prop, value) => {
+          target[prop] = value;
+          return true;
+        },
+      });
+      return { width: 0, height: 0, style: {}, getContext: () => ctx };
+    };
+    g.document = { createElement: () => counting() };
+    try {
+      let backdrops = 0;
+      const themes: { mode: string }[] = [];
+      const hooks = {
+        ...DRAW_HOOKS,
+        backdrop: [...DRAW_HOOKS.backdrop, () => void backdrops++],
+        cards: [...DRAW_HOOKS.cards, (_c: CanvasRenderingContext2D, f: DrawFrame) => void (themes.includes(f.theme) || themes.push(f.theme))],
+      };
+      const draw = createRenderer(counting() as unknown as HTMLCanvasElement, hooks);
+      const world = new World();
+      world.game.status = 'playing';
+      triggerSpecial(world); // Buttercup: ramps (the rails sprite) and butterflies (special sprites)
+      const run = (mode: 'light' | 'dark', n: number) => {
+        for (let i = 0; i < n; i++) {
+          if (world.game.status !== 'paused') world.step(NO_CONTROLS);
+          draw(world, touch, mode);
+        }
+      };
+      /** Calls made on the cached canvases (all but the frame's own; from `first` on) while `fn` runs. */
+      const cachedWork = (fn: () => void, first = 1) => {
+        const sum = () => perCanvas.slice(first).reduce((a, b) => a + b, 0);
+        const at = sum();
+        fn();
+        return sum() - at;
+      };
+      /** Calls on the sprites alone (the rails and the specials), after the backdrop and the glass. */
+      const spriteWork = (fn: () => void) => cachedWork(fn, 3);
+      run('light', 5);
+      expect(backdrops).toBe(1);
+      // Steady frames touch no cache.
+      expect(cachedWork(() => run('light', 5))).toBe(0);
+      // Mid-ball: one rebuild of everything cached, then nothing again.
+      expect(cachedWork(() => run('dark', 1))).toBeGreaterThan(500);
+      expect(backdrops).toBe(2);
+      expect(cachedWork(() => run('dark', 5))).toBe(0);
+      expect(backdrops).toBe(2);
+      // The sprites are drawn again in the new mode too.
+      expect(spriteWork(() => run('light', 1))).toBeGreaterThan(50);
+      expect(spriteWork(() => run('dark', 1))).toBeGreaterThan(50);
+      expect(backdrops).toBe(4);
+      // Paused: the same.
+      world.game.status = 'paused';
+      expect(cachedWork(() => run('light', 1))).toBeGreaterThan(500);
+      expect(cachedWork(() => run('light', 5))).toBe(0);
+      expect(backdrops).toBe(5);
+      expect(themes.map((t) => t.mode)).toEqual(['light', 'dark', 'light', 'dark', 'light']);
+    } finally {
+      g.document = before;
+    }
+  });
+});

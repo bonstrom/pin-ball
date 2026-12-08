@@ -1,0 +1,35 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`light mode draws exactly as before issue 4a > level 0 (Buttercup) at rest, and with the door open 1`] = `"6415 calls, 68ff664f45b18"`;
+
+exports[`light mode draws exactly as before issue 4a > level 0 (Buttercup) at rest, and with the door open 2`] = `"8158 calls, aa8584ce47cfd"`;
+
+exports[`light mode draws exactly as before issue 4a > level 1 (Cider) at rest, and with the door open 1`] = `"6778 calls, 1126a6f3318688"`;
+
+exports[`light mode draws exactly as before issue 4a > level 1 (Cider) at rest, and with the door open 2`] = `"8521 calls, ecf6c9ea94f18"`;
+
+exports[`light mode draws exactly as before issue 4a > level 2 (Confetti) at rest, and with the door open 1`] = `"7488 calls, 5971768e154b"`;
+
+exports[`light mode draws exactly as before issue 4a > level 2 (Confetti) at rest, and with the door open 2`] = `"9231 calls, 18b236ba6fb7e4"`;
+
+exports[`light mode draws exactly as before issue 4a > level 3 (Crystal) at rest, and with the door open 1`] = `"7010 calls, 15de553c4bf627"`;
+
+exports[`light mode draws exactly as before issue 4a > level 3 (Crystal) at rest, and with the door open 2`] = `"8753 calls, 1cf67f798f459c"`;
+
+exports[`light mode draws exactly as before issue 4a > level 4 (Gale) at rest, and with the door open 1`] = `"6458 calls, 124b69682ef0be"`;
+
+exports[`light mode draws exactly as before issue 4a > level 4 (Gale) at rest, and with the door open 2`] = `"8213 calls, c3a77c0b58560"`;
+
+exports[`light mode draws exactly as before issue 4a > level 5 (Nova) at rest, and with the door open 1`] = `"7011 calls, 2b69d42bedb84"`;
+
+exports[`light mode draws exactly as before issue 4a > level 5 (Nova) at rest, and with the door open 2`] = `"8733 calls, 19b9e6d26dc242"`;
+
+exports[`light mode draws exactly as before issue 4a > the cards: start, pause, game over, transition, win 1`] = `"7525 calls, e3e6c9d027053"`;
+
+exports[`light mode draws exactly as before issue 4a > the cards: start, pause, game over, transition, win 2`] = `"6667 calls, 78d643a8323b2"`;
+
+exports[`light mode draws exactly as before issue 4a > the cards: start, pause, game over, transition, win 3`] = `"34585 calls, 146043e9a34821"`;
+
+exports[`light mode draws exactly as before issue 4a > the cards: start, pause, game over, transition, win 4`] = `"6748 calls, 47874d5634058"`;
+
+exports[`light mode draws exactly as before issue 4a > the cards: start, pause, game over, transition, win 5`] = `"135456 calls, d5a0a89109e93"`;

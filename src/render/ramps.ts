@@ -5,8 +5,8 @@
  * - overBall: the raised rails (a clear floor with a long soft shadow between two candy rails),
  *   a glow along a ramp just made, then the balls riding a rail, drawn larger with a longer shadow.
  *
- * The rails never change during a level, so they are drawn once per table (and per canvas size)
- * into a sprite lined up with the device pixels, and stamped every frame.
+ * The rails never change during a level, so they are drawn once per table (and per canvas size and
+ * colour mode) into a sprite lined up with the device pixels, and stamped every frame.
  */
 import { POINTS } from '../config';
 import { rampsOf, type Ramp } from '../ramps';
@@ -26,9 +26,10 @@ const MARGIN = 28;
 
 interface Sprite {
   canvas: HTMLCanvasElement;
-  /** What it was drawn for: the table and the canvas transform. */
+  /** What it was drawn for: the table, the theme (level and colour mode) and the canvas transform. */
   key: string;
   table: unknown;
+  theme: unknown;
   /** Device pixel where its top-left corner goes. */
   x: number;
   y: number;
@@ -94,7 +95,7 @@ function drawRails(c: CanvasRenderingContext2D, { theme, kit }: DrawFrame, ramps
     for (const p of [...right].reverse()) c.lineTo(p.x, p.y);
     c.closePath();
     kit.dropShadow(c, 14, 0.3);
-    c.fillStyle = rgba(theme.hud, 0.55);
+    c.fillStyle = rgba(theme.plastic, 0.55);
     c.fill();
     kit.noGlow(c);
     // Cross ties and a faint lane down the middle.
@@ -127,7 +128,7 @@ function stampRails(c: CanvasRenderingContext2D, frame: DrawFrame, ramps: readon
   const t = { a: num(m?.a, 1), d: num(m?.d, 1), e: num(m?.e, 0), f: num(m?.f, 0) };
   const key = `${t.a},${t.d},${t.e},${t.f}`;
   const table = frame.world.table;
-  if (!sprite || sprite.key !== key || sprite.table !== table) {
+  if (!sprite || sprite.key !== key || sprite.table !== table || sprite.theme !== frame.theme) {
     let x0 = Infinity;
     let y0 = Infinity;
     let x1 = -Infinity;
@@ -147,7 +148,7 @@ function stampRails(c: CanvasRenderingContext2D, frame: DrawFrame, ramps: readon
     const g = canvas.getContext('2d')!;
     g.setTransform(t.a, 0, 0, t.d, t.e - x, t.f - y);
     drawRails(g, frame, ramps);
-    sprite = { canvas, key, table, x, y };
+    sprite = { canvas, key, table, theme: frame.theme, x, y };
   }
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.drawImage(sprite.canvas, sprite.x, sprite.y);

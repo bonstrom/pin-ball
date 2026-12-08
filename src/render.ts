@@ -6,7 +6,8 @@ import { LEVELS } from './levels';
 import type { PerfRecorder } from './perf';
 import { drawSymbol, starPath, type SymbolKind } from './symbols';
 import { DOOR, type Point, type Table } from './table';
-import { BUMPER_SYMBOL, mix, rgba, themeFor, type Theme } from './theme';
+import type { ColorMode } from './color-mode';
+import { BUMPER_SYMBOL, mix, rgba, textFor, themeFor, type Theme } from './theme';
 import type { TouchView, Zone } from './touch';
 import { ballsDrawnByCore, type CardLine, type DrawFrame, type DrawHook, type DrawHooks } from './render/hooks';
 import { DRAW_HOOKS } from './render/index';
@@ -61,16 +62,23 @@ function seeded(seed: number) {
   };
 }
 
-/** `hooks`: the draw hooks to run (`DRAW_HOOKS` from `src/render/index.ts` unless a test passes its own). */
+/**
+ * `hooks`: the draw hooks to run (`DRAW_HOOKS` from `src/render/index.ts` unless a test passes its own).
+ * The returned function draws a frame in light or dark `mode` (issue 4a; light when left out). A
+ * change of mode rebuilds the cached backdrop and glass once, like a new table, without
+ * clearing the sparks, popups and trails in flight.
+ */
 export function createRenderer(
   canvas: HTMLCanvasElement,
   hooks: DrawHooks = DRAW_HOOKS,
-): (world: World, touch?: TouchView) => void {
+): (world: World, touch?: TouchView, mode?: ColorMode) => void {
   const ctx = canvas.getContext('2d')!;
   // Everything that never changes on a table (playfield art, walls, HUD panel) is drawn once.
   const backdrop = document.createElement('canvas');
   let scale = 1;
   let backdropFor: Table | null = null;
+  /** The mode the backdrop and glass were drawn in. */
+  let backdropMode: ColorMode = 'light';
   let theme: Theme = themeFor(LEVELS[0]!);
   /** The playfield outline (table coordinates), for the glass sheen. */
   let fieldPath: Path2D | null = null;
@@ -128,8 +136,8 @@ export function createRenderer(
     c.clearRect(0, 0, backdrop.width, backdrop.height);
     c.setTransform(scale, 0, 0, scale, 0, 0);
 
-    // Cabinet: the pony's coat with faint diagonal mane stripes.
-    c.fillStyle = mix(palette.coat, palette.dark, 0.18);
+    // Cabinet: the pony's coat (by night, her dark colour) with faint diagonal mane stripes.
+    c.fillStyle = theme.cabinet;
     c.fillRect(0, 0, TABLE.width, VIEW_HEIGHT);
     c.save();
     c.lineWidth = 18;
@@ -147,7 +155,7 @@ export function createRenderer(
     // HUD panel.
     const hud = c.createLinearGradient(0, 0, 0, TABLE.hudHeight);
     hud.addColorStop(0, theme.hud);
-    hud.addColorStop(1, mix(theme.hud, palette.coat, 0.35));
+    hud.addColorStop(1, theme.hudBottom);
     c.fillStyle = hud;
     c.fillRect(0, 0, TABLE.width, TABLE.hudHeight);
     const edge = c.createLinearGradient(0, 0, TABLE.width, 0);
@@ -180,7 +188,7 @@ export function createRenderer(
 
     // Soft clouds and scattered hearts and sparkles.
     for (let i = 0; i < 7; i++) {
-      c.globalAlpha = 0.55;
+      c.globalAlpha = theme.clouds;
       drawSymbol(c, 'cloud', 40 + rand() * 480, 60 + rand() * 520, 26 + rand() * 22);
     }
     c.globalAlpha = 1;
@@ -194,8 +202,8 @@ export function createRenderer(
     // Centre art: the pony's symbol, big and faint, with her name.
     const cx = TABLE.centerX;
     const halo = c.createRadialGradient(cx, 560, 10, cx, 560, 140);
-    halo.addColorStop(0, rgba(WHITE, 0.7));
-    halo.addColorStop(1, rgba(WHITE, 0));
+    halo.addColorStop(0, rgba(theme.highlight, 0.7));
+    halo.addColorStop(1, rgba(theme.highlight, 0));
     c.fillStyle = halo;
     c.fillRect(cx - 140, 420, 280, 280);
     c.globalAlpha = 0.22;
@@ -204,10 +212,10 @@ export function createRenderer(
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.font = `800 30px ${FONT}`;
-    c.fillStyle = rgba(palette.dark, 0.2);
+    c.fillStyle = rgba(theme.text, 0.2);
     c.fillText(level.pony, cx, 625);
     c.font = `700 12px ${FONT}`;
-    c.fillStyle = rgba(palette.dark, 0.25);
+    c.fillStyle = rgba(theme.text, 0.25);
     c.fillText(`P O N Y   P I N B A L L  ·  ×${level.multiplier}`, cx, 652);
 
     // Little arrows up the middle, towards the castle.
@@ -225,11 +233,11 @@ export function createRenderer(
     }
 
     // Plunger lane is a channel sunk into the table: darker, with the lane wall's shadow on its floor.
-    c.fillStyle = rgba(palette.dark, 0.1);
+    c.fillStyle = rgba(theme.shadow, 0.1);
     c.fillRect(TABLE.laneWallX, 255, TABLE.right - TABLE.laneWallX + 10, TABLE.height);
     const laneShade = c.createLinearGradient(TABLE.laneWallX, 0, TABLE.laneWallX + 22, 0);
-    laneShade.addColorStop(0, rgba(palette.dark, 0.22));
-    laneShade.addColorStop(1, rgba(palette.dark, 0));
+    laneShade.addColorStop(0, rgba(theme.shadow, 0.22));
+    laneShade.addColorStop(1, rgba(theme.shadow, 0));
     c.fillStyle = laneShade;
     c.fillRect(TABLE.laneWallX, 255, 22, TABLE.height);
 
@@ -237,19 +245,21 @@ export function createRenderer(
     c.lineJoin = 'round';
     for (const [w, a] of [[48, 0.05], [28, 0.06], [14, 0.08]] as const) {
       c.lineWidth = w;
-      c.strokeStyle = rgba(palette.dark, a);
+      c.strokeStyle = rgba(theme.shadow, a);
       c.stroke(field);
     }
 
     // Gentle vignette.
     const vig = c.createRadialGradient(cx, 450, 300, cx, 450, 650);
-    vig.addColorStop(0, rgba(palette.dark, 0));
-    vig.addColorStop(1, rgba(palette.dark, 0.16));
+    vig.addColorStop(0, rgba(theme.shadow, 0));
+    vig.addColorStop(1, rgba(theme.shadow, 0.16));
     c.fillStyle = vig;
     c.fillRect(0, 0, TABLE.width, TABLE.height);
     c.restore();
 
     // Slingshot bodies: raised pastel blocks lit from the top-left (the kicker face is drawn live).
+    // WHITE here and on the other pastel parts (bumpers, targets, flippers, plunger, gate, ball)
+    // is their own gloss, kept in both modes so they glow against the night table.
     for (const s of table.slingshots) {
       const [a, b, t] = s.corners;
       const block = () => {
@@ -283,7 +293,7 @@ export function createRenderer(
     chains.forEach((chain, i) => candyPath(c, chain.points, chain.width, theme.walls[i % theme.walls.length]!));
 
     // Lane wall studs.
-    c.fillStyle = rgba(WHITE, 0.85);
+    c.fillStyle = rgba(theme.highlight, 0.85);
     for (let y = 300; y < TABLE.height; y += 90) circle(c, TABLE.laneWallX, y, 1.8);
 
     // Bumper base rings standing on the table, casting a shadow. They never move, so they are
@@ -323,11 +333,11 @@ export function createRenderer(
     g.save();
     g.clip(field);
     const sheen = g.createLinearGradient(0, 0, TABLE.width, TABLE.height * 0.7);
-    sheen.addColorStop(0, rgba(WHITE, 0.16));
-    sheen.addColorStop(0.22, rgba(WHITE, 0.03));
-    sheen.addColorStop(0.32, rgba(WHITE, 0.09));
-    sheen.addColorStop(0.4, rgba(WHITE, 0));
-    sheen.addColorStop(1, rgba(WHITE, 0));
+    sheen.addColorStop(0, rgba(theme.highlight, 0.16));
+    sheen.addColorStop(0.22, rgba(theme.highlight, 0.03));
+    sheen.addColorStop(0.32, rgba(theme.highlight, 0.09));
+    sheen.addColorStop(0.4, rgba(theme.highlight, 0));
+    sheen.addColorStop(1, rgba(theme.highlight, 0));
     g.fillStyle = sheen;
     g.fillRect(0, 0, GLASS_W, GLASS_H);
     g.restore();
@@ -503,17 +513,17 @@ export function createRenderer(
     const sill = DOOR.y + 7;
     const archHalf = DOOR.opening / 2 + 2;
     const archTop = 4;
-    const stone = mix(palette.coat, WHITE, 0.55);
-    const stoneEdge = mix(palette.dark, WHITE, 0.25);
+    const { stone } = theme;
+    const stoneEdge = mix(theme.shadow, theme.highlight, 0.25);
 
     // Towers with pointed roofs and pennants.
     for (const side of [-1, 1]) {
       const tx = x + side * (archHalf + 16);
       // Round towers: lit on the left, shaded on the right, casting a shadow on the table.
       const shade = ctx.createLinearGradient(tx - 11, 0, tx + 11, 0);
-      shade.addColorStop(0, mix(stone, WHITE, 0.6));
+      shade.addColorStop(0, mix(stone, theme.highlight, 0.6));
       shade.addColorStop(0.45, stone);
-      shade.addColorStop(1, mix(stone, palette.dark, 0.3));
+      shade.addColorStop(1, mix(stone, theme.shadow, 0.3));
       ctx.fillStyle = shade;
       ctx.strokeStyle = stoneEdge;
       ctx.lineWidth = 1.5;
@@ -523,10 +533,11 @@ export function createRenderer(
       ctx.fill();
       noGlow(ctx);
       ctx.stroke();
-      ctx.fillStyle = rgba(palette.dark, 0.25);
+      ctx.fillStyle = rgba(theme.shadow, 0.25);
       ctx.beginPath();
       ctx.roundRect(tx - 3, 10, 6, 10, [3, 3, 0, 0]);
       ctx.fill();
+      // The roofs, the doorway and the door leaves keep their colours in both modes.
       ctx.fillStyle = mix(palette.mane[0]!, palette.dark, 0.1);
       ctx.beginPath();
       ctx.moveTo(tx - 14, -1);
@@ -553,8 +564,8 @@ export function createRenderer(
     arch.lineTo(x + archHalf, sill);
     arch.closePath();
     const wallFace = ctx.createLinearGradient(0, -3, 0, sill);
-    wallFace.addColorStop(0, mix(stone, WHITE, 0.4));
-    wallFace.addColorStop(1, mix(stone, palette.dark, 0.12));
+    wallFace.addColorStop(0, mix(stone, theme.highlight, 0.4));
+    wallFace.addColorStop(1, mix(stone, theme.shadow, 0.12));
     ctx.fillStyle = wallFace;
     ctx.beginPath();
     ctx.roundRect(x - archHalf - 8, -3, archHalf * 2 + 16, sill + 3, 4);
@@ -572,14 +583,14 @@ export function createRenderer(
     ctx.save();
     ctx.clip(arch);
     const inside = ctx.createRadialGradient(x, sill - 6, 2, x, sill - 6, archHalf * 1.6);
-    inside.addColorStop(0, open ? WHITE : mix(palette.dark, WHITE, 0.2));
+    inside.addColorStop(0, open ? WHITE : mix(palette.dark, WHITE, 0.2)); // the doorway: dark in both modes
     inside.addColorStop(1, open ? theme.magic : palette.dark);
     ctx.fillStyle = inside;
     ctx.fill(arch);
 
     // Two door leaves that swing open (drawn narrowing towards the hinges).
     const leafW = archHalf * (1 - 0.85 * swing);
-    const wood = mix(palette.coat, '#8a5a3a', 0.45);
+    const wood = mix(palette.coat, '#8a5a3a', 0.45); // mode-independent: the wooden door
     for (const side of [-1, 1]) {
       const hinge = x + side * archHalf;
       ctx.fillStyle = wood;
@@ -599,7 +610,7 @@ export function createRenderer(
     // The lock: a heart (a star on the final level) that fades as the doors open.
     if (swing < 1) {
       ctx.globalAlpha = 1 - swing;
-      ctx.fillStyle = level.final ? '#ffd54f' : palette.accent;
+      ctx.fillStyle = level.final ? '#ffd54f' : palette.accent; // mode-independent: the gold star
       if (level.final) {
         ctx.save();
         ctx.translate(x, sill - 8);
@@ -642,11 +653,11 @@ export function createRenderer(
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(now / 900);
-    glow(ctx, '#ffd54f', 18 + 14 * pulse, 0.9);
+    glow(ctx, '#ffd54f', 18 + 14 * pulse, 0.9); // mode-independent: the gold star
     const g = ctx.createRadialGradient(-3, -3, 1, 0, 0, r + 4);
     g.addColorStop(0, WHITE);
-    g.addColorStop(0.45, '#ffe680');
-    g.addColorStop(1, '#ffb300');
+    g.addColorStop(0.45, '#ffe680'); // mode-independent: the gold star
+    g.addColorStop(1, '#ffb300'); // mode-independent
     ctx.fillStyle = g;
     starPath(ctx, r + 4 * pulse, 5, 0.48);
     ctx.fill();
@@ -662,7 +673,7 @@ export function createRenderer(
       const k = lit(r.body.label);
       // A cup carved into the table: shadow inside the upper-left rim, light on the lower-right.
       const cup = ctx.createRadialGradient(r.x + 2, r.y + 3, 2, r.x, r.y, 11);
-      cup.addColorStop(0, rgba(WHITE, 0.85));
+      cup.addColorStop(0, rgba(theme.highlight, 0.85));
       cup.addColorStop(1, mix(theme.bgBottom, theme.outline, 0.25));
       ctx.fillStyle = cup;
       circle(ctx, r.x, r.y, 10);
@@ -671,7 +682,7 @@ export function createRenderer(
       ctx.beginPath();
       ctx.arc(r.x, r.y, 9.5, Math.PI * 0.75, Math.PI * 1.75);
       ctx.stroke();
-      ctx.strokeStyle = rgba(WHITE, 0.9);
+      ctx.strokeStyle = rgba(theme.highlight, 0.9);
       ctx.beginPath();
       ctx.arc(r.x, r.y, 9.5, Math.PI * 1.75, Math.PI * 2.75);
       ctx.stroke();
@@ -709,7 +720,7 @@ export function createRenderer(
       const cy = y - 2 + press;
       if (k > 0) glow(ctx, theme.bumper, 20 * k, 0.8);
       else dropShadow(ctx, 3, 0.35);
-      const capBase = cloud ? '#7ccbf2' : theme.bumper;
+      const capBase = cloud ? '#7ccbf2' : theme.bumper; // mode-independent: Gale's sky-blue domes
       const dome = ctx.createRadialGradient(cx - capR * 0.4, cy - capR * 0.45, 1, cx, cy, capR);
       dome.addColorStop(0, WHITE);
       dome.addColorStop(0.55, mix(capBase, WHITE, cloud ? 0.45 : 0.72 - 0.3 * k));
@@ -782,7 +793,7 @@ export function createRenderer(
         ctx.beginPath();
         ctx.roundRect(-t.w / 2, -2.5, t.w, 5, 2.5);
         ctx.fill();
-        ctx.fillStyle = rgba(WHITE, 0.7);
+        ctx.fillStyle = rgba(theme.highlight, 0.7);
         ctx.fillRect(-t.w / 2 + 3, 1.5, t.w - 6, 1);
       } else {
         const r = gem ? 2 : 5;
@@ -918,7 +929,7 @@ export function createRenderer(
       circle(ctx, x, y, 16 + k * 26, false);
     }
     glow(ctx, theme.accent, 10 + 8 * pulse, 0.9);
-    ctx.fillStyle = rgba(WHITE, 0.85);
+    ctx.fillStyle = rgba(theme.card, 0.85);
     circle(ctx, x, y, 17);
     noGlow(ctx);
     ctx.strokeStyle = theme.accent;
@@ -951,7 +962,7 @@ export function createRenderer(
       const y = TOUCH.buttonY;
       const r = TOUCH.buttonRadius;
       if (down) glow(ctx, theme.accent, 16, 0.8);
-      ctx.fillStyle = rgba(down ? theme.accent : WHITE, down ? 0.75 : 0.55);
+      ctx.fillStyle = rgba(down ? theme.accent : theme.card, down ? 0.75 : 0.55);
       circle(ctx, x, y, r);
       noGlow(ctx);
       ctx.strokeStyle = rgba(theme.accent, down ? 1 : 0.7);
@@ -976,7 +987,7 @@ export function createRenderer(
       const x = TABLE.laneCenterX;
       const y = PLUNGER.restY - 70;
       const down = held('plunger');
-      ctx.fillStyle = rgba(down ? theme.accent : WHITE, 0.7);
+      ctx.fillStyle = rgba(down ? theme.accent : theme.card, 0.7);
       ctx.beginPath();
       ctx.roundRect(x - 15, y - 22, 30, 44, 10);
       ctx.fill();
@@ -1168,7 +1179,7 @@ export function createRenderer(
       const by = 30;
       const g = ctx.createRadialGradient(bx - 2, by - 2, 0.5, bx, by, 6);
       g.addColorStop(0, WHITE);
-      g.addColorStop(1, '#c9c2de');
+      g.addColorStop(1, '#c9c2de'); // mode-independent: the pearly ball
       ctx.fillStyle = g;
       circle(ctx, bx, by, 6);
       ctx.strokeStyle = rgba(theme.outline, 0.5);
@@ -1177,7 +1188,7 @@ export function createRenderer(
     }
   };
 
-  const blink = (now: number) => mix(theme.text, WHITE, 0.25 + 0.25 * Math.sin(now / 300));
+  const blink = (now: number) => mix(theme.text, theme.card, 0.25 + 0.25 * Math.sin(now / 300));
 
   const drawOverlays = (world: World, now: number) => {
     const { game, transition } = world;
@@ -1189,7 +1200,7 @@ export function createRenderer(
       // Time stands still while aiming: dim the table and say so.
       ctx.fillStyle = rgba(theme.outline, 0.1);
       ctx.fillRect(0, 0, TABLE.width, TABLE.height);
-      ctx.fillStyle = rgba(WHITE, 0.92);
+      ctx.fillStyle = rgba(theme.card, 0.92);
       ctx.beginPath();
       ctx.roundRect(TABLE.centerX - 195, 600, 390, 30, 15);
       ctx.fill();
@@ -1208,9 +1219,9 @@ export function createRenderer(
       card(
         [
           [`LEVEL ${transition.toLevel + 1}`, 16, '800', rgba(theme.text, 0.7)],
-          [next.pony, 40, '900', next.palette.dark],
+          [next.pony, 40, '900', textFor(next, theme.mode)],
           [`Every point ×${next.multiplier}!`, 18, '700', theme.text],
-          ['+1 ball', 16, '800', '#e0408f'],
+          ['+1 ball', 16, '800', '#e0408f'], // mode-independent: the celebration pink
         ],
         next.symbol,
         now,
@@ -1222,7 +1233,7 @@ export function createRenderer(
           ['Congratulations!', 38, '900', theme.text],
           ['You made it through all six levels!', 15, '700', rgba(theme.text, 0.75)],
           [`Total score ${score}`, 22, '800', theme.text],
-          [newBest ? '★ New high score! ★' : `Best ${best}`, 17, '800', newBest ? '#e0408f' : rgba(theme.text, 0.75)],
+          [newBest ? '★ New high score! ★' : `Best ${best}`, 17, '800', newBest ? '#e0408f' : rgba(theme.text, 0.75)], // mode-independent: the celebration pink
           [touching() ? 'Tap here to play again' : 'Press Enter to play again', 15, '700', blink(now)],
         ],
         'star',
@@ -1233,7 +1244,7 @@ export function createRenderer(
         [
           ['Game Over', 40, '900', theme.text],
           [`Total score ${score}  ·  reached level ${game.level + 1}`, 16, '700', rgba(theme.text, 0.8)],
-          [newBest ? '★ New high score! ★' : `Best ${best}`, 17, '800', newBest ? '#e0408f' : rgba(theme.text, 0.75)],
+          [newBest ? '★ New high score! ★' : `Best ${best}`, 17, '800', newBest ? '#e0408f' : rgba(theme.text, 0.75)], // mode-independent: the celebration pink
           [touching() ? 'Tap here to play again' : 'Press Enter to play again', 15, '700', blink(now)],
         ],
         null,
@@ -1274,7 +1285,7 @@ export function createRenderer(
 
   // ---------- frame ----------
 
-  return (world: World, touchView?: TouchView) => {
+  return (world: World, touchView?: TouchView, mode: ColorMode = 'light') => {
     touch = touchView ?? null;
     const now = performance.now();
     const dt = Math.min(50, now - lastFrame);
@@ -1285,11 +1296,16 @@ export function createRenderer(
       return left > 0 ? Math.min(1, left / 150) : 0;
     };
     let newTable = false;
-    if (backdropFor !== world.table) {
-      theme = themeFor(LEVELS[world.game.level]!);
+    const newMode = mode !== backdropMode;
+    if (backdropFor !== world.table || newMode) {
+      theme = themeFor(LEVELS[world.game.level]!, mode);
       drawBackdrop(world);
-      backdropFor = world.table;
+      backdropMode = mode;
       hittables = null;
+      newTable = true;
+    }
+    if (backdropFor !== world.table) {
+      backdropFor = world.table;
       wasBankDown = [];
       doorOpenedAt = null;
       particles.length = 0;
