@@ -77,10 +77,10 @@ function drawCard(c: CanvasRenderingContext2D, f: DrawFrame): void {
   const prompt = entering
     ? touching
       ? 'Tap the arrows, then OK'
-      : 'Type or use ↑ ↓ ← →  ·  Enter saves'
+      : 'Type, use ↑ ↓ ← → or click  ·  Enter saves'
     : touching
       ? 'Tap here to play again'
-      : 'Enter plays again  ·  Tab shows the other tables';
+      : 'Enter or click plays again  ·  Tab: other tables';
   const blink = mix(theme.text, theme.card, 0.25 + 0.25 * Math.sin(now / 300));
   text(prompt, cx, top + height - 28, 15, entering ? dim : blink, '700');
 }

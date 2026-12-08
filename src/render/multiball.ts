@@ -23,6 +23,16 @@ export function bannerLook(age: number): { alpha: number; scale: number } | null
   return { alpha, scale };
 }
 
+/**
+ * The popup slot shows one banner at a time, and the multiball banner goes first: another banner
+ * shown from `at` for `ms` (skill shot, combo) that would meet the multiball banner started at
+ * `multiballStartedAt` starts when that one is gone. Returns its (possibly later) start time.
+ */
+export function afterMultiballBanner(at: number, ms: number, multiballStartedAt: number): number {
+  const end = multiballStartedAt + BANNER_MS;
+  return at < end && at + ms > multiballStartedAt ? end : at;
+}
+
 const banner: DrawHook = (c, { world, theme, kit, now }) => {
   const state = multiballState(world);
   if (!state.active) return;

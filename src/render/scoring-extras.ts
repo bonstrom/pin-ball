@@ -8,9 +8,11 @@
 import { countUp } from '../bonus';
 import { comboTimeLeft } from '../combo';
 import { TABLE } from '../config';
+import { multiballState } from '../multiball';
 import { scoringExtras, type Banner } from '../scoring-extras';
 import { rgba } from '../theme';
 import { POPUP_SLOT, type Drawing, type DrawFrame, type Rect } from './hooks';
+import { afterMultiballBanner } from './multiball';
 
 /** One row of a count-up card: label (left), detail (middle), points (right). */
 export type CountUpRow = [label: string, detail: string, points: string];
@@ -76,10 +78,10 @@ function drawLitLane(c: CanvasRenderingContext2D, frame: DrawFrame): void {
   kit.circle(c, r.x, r.y, 12);
 }
 
-/** A banner pill centred at (x, y): pops in, fades out over its last 300 ms. */
-function drawBanner(c: CanvasRenderingContext2D, frame: DrawFrame, banner: Banner, x: number, y: number, size: number): number {
+/** A banner pill centred at (x, y), shown from `at`: pops in, fades out over its last 300 ms. */
+function drawBanner(c: CanvasRenderingContext2D, frame: DrawFrame, banner: Banner, x: number, y: number, size: number, at = banner.at): number {
   const { world, kit, theme } = frame;
-  const age = world.time - banner.at;
+  const age = world.time - at;
   const alpha = Math.min(1, age / 120, (banner.ms - age) / 300);
   if (alpha <= 0) return 0;
   const pop = 1 + 0.25 * Math.max(0, 1 - age / 200);
@@ -119,7 +121,9 @@ function drawPopups(c: CanvasRenderingContext2D, frame: DrawFrame): void {
   }
   const banner = s.banner;
   if (!banner || banner.kind === 'ballBonus') return;
-  const age = world.time - banner.at;
+  // One banner at a time: it waits while the multiball banner fills the slot.
+  const at = afterMultiballBanner(banner.at, banner.ms, multiballState(world).startedAt);
+  const age = world.time - at;
   if (age < 0 || age > banner.ms) return;
   const x = TABLE.centerX;
   const y = POPUP_SLOT.y + 40;
@@ -127,12 +131,12 @@ function drawPopups(c: CanvasRenderingContext2D, frame: DrawFrame): void {
     // Gone as soon as the chain is (window over, or the ball was lost).
     const left = comboTimeLeft(s.chain, world.time);
     if (left <= 0) return;
-    const alpha = drawBanner(c, frame, banner, x, y, 24);
+    const alpha = drawBanner(c, frame, banner, x, y, 24, at);
     c.globalAlpha = alpha;
     frame.kit.bar(c, x - 55, y + 28, 110, 7, left, [frame.theme.accent, frame.theme.magic]);
     c.globalAlpha = 1;
   } else {
-    drawBanner(c, frame, banner, x, y, 26);
+    drawBanner(c, frame, banner, x, y, 26, at);
   }
 }
 

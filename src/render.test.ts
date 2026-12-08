@@ -348,7 +348,7 @@ describe('renderer', () => {
           texts.length = 0;
           draws(draw, world, 1, view);
           expect(texts).toContain('Pony Pinball');
-          expect(texts).toContain(view ? 'Tap to start' : 'Press Enter to start');
+          expect(texts).toContain(view ? 'Tap to start' : 'Press Enter or click to start');
           expect(texts).toContain(`First door at ${targetFor(LEVELS[0]!, d).toLocaleString('en-US')} points  ·  the star at ${targetFor(LEVELS[FINAL_LEVEL]!, d).toLocaleString('en-US')}`);
           // The HUD tag: the letter and the name.
           expect(texts).toContain(infoOf(d).tag);

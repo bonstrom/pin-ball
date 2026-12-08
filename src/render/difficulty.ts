@@ -95,8 +95,8 @@ function drawStartCard(c: CanvasRenderingContext2D, f: DrawFrame): void {
   text(best ? `Best on ${label}: ${best.score.toLocaleString('en-US')}  ${shownInitials(best).trim()}` : `No scores yet on ${label}`, pickY + 86, 14, rgba(theme.text, 0.75), '700');
 
   const touching = f.touch?.enabled;
-  text(touching ? 'Tap a difficulty to choose it' : 'Choose with ← → or 1 2 3', top + h - 86, 14, rgba(theme.text, 0.6), '700');
-  text(touching ? 'Tap to start' : 'Press Enter to start', top + h - 44, 20, mix(theme.text, theme.card, 0.25 + 0.25 * Math.sin(now / 300)), '900');
+  text(touching ? 'Tap a difficulty to choose it' : 'Choose with ← → or 1 2 3, or click one', top + h - 86, 14, rgba(theme.text, 0.6), '700');
+  text(touching ? 'Tap to start' : 'Press Enter or click to start', top + h - 44, 20, mix(theme.text, theme.card, 0.25 + 0.25 * Math.sin(now / 300)), '900');
 }
 
 /** The picker on a finished end card: the difficulty of the next game. */

@@ -943,9 +943,12 @@ export function createRenderer(
     if (label) text(label, x, aiming ? y + 30 : y - 30, 12, 'center', '900', 4);
   };
 
-  /** While the ball saver is on, a label glows in the drain between the flippers; it blinks as it runs out. */
+  /**
+   * While the ball saver is on, a label glows in the drain between the flippers; it blinks as it runs out.
+   * Hidden during a multiball: drains then cost no ball and do not use the saver (issue 1c).
+   */
   const drawBallSaver = (world: World, now: number) => {
-    if (!world.ballSaveActive || world.game.status !== 'playing' || world.aim.active || world.transition) return;
+    if (!world.ballSaveActive || world.multiballActive || world.game.status !== 'playing' || world.aim.active || world.transition) return;
     const left = world.ballSaveUntil - world.time;
     const blink = left < 2500 ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 70)) : 0.8 + 0.2 * Math.sin(now / 300);
     ctx.globalAlpha = blink;
