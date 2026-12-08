@@ -23,9 +23,13 @@ export function startLoop(update: () => void, draw: () => void, perf?: PerfRecor
   const frame = (now: number) => {
     perf?.frameStart(now, performance.now());
     // Cap the backlog so returning to a hidden tab doesn't fast-forward the game.
-    pending += Math.min(100, now - last);
+    pending += Math.min(PERF.maxStepsPerFrame * PHYSICS.stepMs, now - last);
     last = now;
-    while (pending >= PHYSICS.stepMs) {
+    for (let steps = 0; pending >= PHYSICS.stepMs; steps++) {
+      if (steps === PERF.maxStepsPerFrame) {
+        pending %= PHYSICS.stepMs;
+        break;
+      }
       update();
       perf?.stepDone();
       pending -= PHYSICS.stepMs;
@@ -88,6 +92,10 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
   let theme: Theme = themeFor(LEVELS[0]!);
   /** The playfield outline (table coordinates), for the glass sheen. */
   let fieldPath: Path2D | null = null;
+  /** The glass sheen, drawn once per table and stamped over every frame (see `drawGlass`). */
+  const glass = document.createElement('canvas');
+  /** Device-pixel row where the glass sprite is stamped. */
+  let glassTop = 0;
   /** Touch controls of the frame being drawn; null or disabled on a keyboard. */
   let touch: TouchView | null = null;
   const touching = () => touch?.enabled ?? false;
@@ -382,6 +390,52 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     // Lane wall studs.
     c.fillStyle = rgba(WHITE, 0.85);
     for (let y = 300; y < TABLE.height; y += 90) circle(c, TABLE.laneWallX, y, 1.8);
+
+    // Bumper base rings standing on the table, casting a shadow. They never move, so they are
+    // drawn here once; the studs and domes on top of them are drawn live (`drawBumpers`).
+    for (const { x, y, r } of table.bumpers) {
+      dropShadow(c, 8);
+      const base = c.createLinearGradient(x - r, y - r, x + r, y + r);
+      base.addColorStop(0, mix(theme.bumperRing, WHITE, 0.45));
+      base.addColorStop(1, mix(theme.bumperRing, theme.outline, 0.3));
+      c.fillStyle = base;
+      circle(c, x, y, r);
+      noGlow(c);
+      c.strokeStyle = rgba(theme.outline, 0.55);
+      c.lineWidth = 1.5;
+      circle(c, x, y, r, false);
+    }
+
+    drawGlassSprite(field);
+  };
+
+  /**
+   * The glass sheen only has colour where the gradient runs before its 0.4 stop, which is inside
+   * this rectangle of the table (x + 1.05 y < 504.6); outside it is fully transparent.
+   */
+  const GLASS_W = 505;
+  const GLASS_H = 481;
+
+  /** Draws the sheen into `glass`, lined up with the device pixels it will be stamped on. */
+  const drawGlassSprite = (field: Path2D) => {
+    const top = TABLE.hudHeight * scale;
+    glassTop = Math.floor(top);
+    glass.width = Math.ceil(GLASS_W * scale);
+    glass.height = Math.ceil(GLASS_H * scale) + 1;
+    const g = glass.getContext('2d')!;
+    g.setTransform(scale, 0, 0, scale, 0, top - glassTop);
+    g.clearRect(0, 0, GLASS_W, GLASS_H + 1);
+    g.save();
+    g.clip(field);
+    const sheen = g.createLinearGradient(0, 0, TABLE.width, TABLE.height * 0.7);
+    sheen.addColorStop(0, rgba(WHITE, 0.16));
+    sheen.addColorStop(0.22, rgba(WHITE, 0.03));
+    sheen.addColorStop(0.32, rgba(WHITE, 0.09));
+    sheen.addColorStop(0.4, rgba(WHITE, 0));
+    sheen.addColorStop(1, rgba(WHITE, 0));
+    g.fillStyle = sheen;
+    g.fillRect(0, 0, GLASS_W, GLASS_H);
+    g.restore();
   };
 
   // ---------- effects ----------
@@ -768,19 +822,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
       // A kick pushes the dome down into its base a little.
       const press = 1.5 * k;
 
-      // Base ring standing on the table, casting a shadow.
-      dropShadow(ctx, 8);
-      const base = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
-      base.addColorStop(0, mix(theme.bumperRing, WHITE, 0.45));
-      base.addColorStop(1, mix(theme.bumperRing, theme.outline, 0.3));
-      ctx.fillStyle = base;
-      circle(ctx, x, y, r);
-      noGlow(ctx);
-      ctx.strokeStyle = rgba(theme.outline, 0.55);
-      ctx.lineWidth = 1.5;
-      circle(ctx, x, y, r, false);
-
-      // Twinkling studs around the rim.
+      // (The base ring is in the backdrop.) Twinkling studs around the rim.
       const spin = now / (900 + i * 130) * (i % 2 ? -1 : 1);
       for (let d = 0; d < 8; d++) {
         const a = spin + (d * TAU) / 8;
@@ -1217,19 +1259,16 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     for (const key of bulletTrails.keys()) if (!alive.has(key)) bulletTrails.delete(key);
   };
 
-  /** A faint glass sheet over the table: a soft diagonal reflection and a highlight near the top. */
+  /**
+   * A faint glass sheet over the table: a soft diagonal reflection and a highlight near the top.
+   * Stamped from the sprite made with the backdrop (a clipped gradient fill every frame was the
+   * most expensive part of a frame).
+   */
   const drawGlass = () => {
     if (!fieldPath) return;
     ctx.save();
-    ctx.clip(fieldPath);
-    const sheen = ctx.createLinearGradient(0, 0, TABLE.width, TABLE.height * 0.7);
-    sheen.addColorStop(0, rgba(WHITE, 0.16));
-    sheen.addColorStop(0.22, rgba(WHITE, 0.03));
-    sheen.addColorStop(0.32, rgba(WHITE, 0.09));
-    sheen.addColorStop(0.4, rgba(WHITE, 0));
-    sheen.addColorStop(1, rgba(WHITE, 0));
-    ctx.fillStyle = sheen;
-    ctx.fillRect(0, 0, TABLE.width, TABLE.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(glass, 0, glassTop);
     ctx.restore();
   };
 

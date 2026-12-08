@@ -95,6 +95,11 @@ export const PERF = {
    * is up to 9x the pixels of a ratio of 1 for every frame; text and thin lines still look sharp at 2.
    */
   maxPixelRatio: 2,
+  /**
+   * At most this many physics steps run in one animation frame; a longer backlog is dropped and
+   * the game runs slower instead of making the next frame slower still.
+   */
+  maxStepsPerFrame: 6,
 } as const;
 
 /** On-screen touch controls (table coordinates; y = 0 is the top of the table, below the HUD). */
