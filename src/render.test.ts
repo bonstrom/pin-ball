@@ -1,8 +1,9 @@
 /** Smoke test: the renderer draws every level and screen without throwing (on a stub canvas). */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CHARGE_THRESHOLD, PERF, TABLE } from './config';
+import { CHARGE_THRESHOLD, PERF, TABLE, TOUCH } from './config';
 import { win } from './game-state';
 import { FINAL_LEVEL, LEVELS } from './levels';
+import type { DrawFrame, Rect } from './render/hooks';
 import type { TouchView } from './touch';
 import { NO_CONTROLS, World } from './world';
 
@@ -131,5 +132,73 @@ describe('renderer', () => {
     draw(world, touch);
     world.game.status = 'gameOver';
     draws(draw, world, 3, touch);
+  });
+
+  it('runs every draw hook with a frame whose kit draws', async () => {
+    const { createRenderer } = await import('./render');
+    const { collectHooks } = await import('./render/hooks');
+    const seen: string[] = [];
+    const hook = (name: string) => (c: CanvasRenderingContext2D, frame: DrawFrame) => {
+      seen.push(name);
+      expect(frame.world).toBe(world);
+      expect(frame.theme.text).toBeTruthy();
+      expect(frame.lit('nothing')).toBe(0);
+      const { kit } = frame;
+      kit.glow(c, frame.theme.accent);
+      kit.noGlow(c);
+      kit.dropShadow(c, 4);
+      kit.line(c, { x: 0, y: 0 }, { x: 10, y: 10 }, 2);
+      kit.circle(c, 5, 5, 3);
+      kit.text(c, 'HI', 10, 10, 12);
+      kit.candyPath(c, [{ x: 0, y: 0 }, { x: 20, y: 0 }], 8, frame.theme.accent);
+      kit.bar(c, 0, 0, 50, 8, 0.5, [frame.theme.accent]);
+      kit.card(c, [['Card', 20, '800', frame.theme.text]], null, frame.now);
+      kit.popup(100, 100, '+1', frame.theme.text);
+      kit.burst(100, 100, frame.theme.accent, 3, 0.2);
+      kit.drawBall(c, frame.world.balls[0]!, { now: frame.now, scale: 1.2, lift: 10 });
+    };
+    const names = ['backdrop', 'underBall', 'overBall', 'hud', 'cards'] as const;
+    const hooks = collectHooks([Object.fromEntries(names.map((n) => [n, hook(n)]))]);
+    const draw = createRenderer(stubCanvas() as unknown as HTMLCanvasElement, hooks);
+    const world = new World();
+    draws(draw, world, 2);
+    expect(seen).toEqual(['backdrop', 'hud', 'underBall', 'overBall', 'cards', 'hud', 'underBall', 'overBall', 'cards']);
+  });
+
+  it('draws a captured second ball and a held serve', async () => {
+    const draw = await renderer();
+    const world = new World();
+    world.game.status = 'playing';
+    world.addBall({ x: 200, y: 400 }).state = 'captured';
+    draws(draw, world);
+    world.balls[0]!.state = 'parked';
+    draws(draw, world);
+  });
+
+  it('keeps the reserved HUD slots inside the top bar and apart from each other', async () => {
+    const { HUD_SLOTS, POPUP_SLOT } = await import('./render/hooks');
+    const slots = Object.entries(HUD_SLOTS);
+    for (const [name, r] of slots) {
+      expect(r.x, name).toBeGreaterThanOrEqual(0);
+      expect(r.y, name).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.w, name).toBeLessThanOrEqual(TABLE.width);
+      expect(r.y + r.h, name).toBeLessThanOrEqual(TABLE.hudHeight);
+    }
+    const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const [i, [a, ra]] of slots.entries()) for (const [b, rb] of slots.slice(i + 1)) expect(overlap(ra, rb), `${a} / ${b}`).toBe(false);
+    // Clear of today's HUD (estimated text extents): level label, score up to 8 digits, best;
+    // the door progress text, bar and heart; the balls row; the magic label and bar.
+    const taken: Rect[] = [
+      { x: 14, y: 8, w: 135, h: 12 },
+      { x: 14, y: 32, w: 152, h: 22 },
+      { x: 14, y: 56, w: 110, h: 12 },
+      { x: 200, y: 6, w: 216, h: 25 },
+      { x: 455, y: 24, w: 131, h: 12 },
+      { x: 436, y: 38, w: 150, h: 22 },
+    ];
+    for (const [name, r] of slots) for (const t of taken) expect(overlap(r, t), name).toBe(false);
+    expect(POPUP_SLOT.x).toBeGreaterThanOrEqual(TABLE.left);
+    expect(POPUP_SLOT.x + POPUP_SLOT.w).toBeLessThanOrEqual(TABLE.laneWallX);
+    expect(POPUP_SLOT.y + POPUP_SLOT.h).toBeLessThan(TOUCH.flipperZoneY);
   });
 });

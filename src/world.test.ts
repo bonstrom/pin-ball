@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { BALL_SAVE_MS, BULLET, CHARGE_THRESHOLD, TABLE } from './config';
 import { togglePause } from './game-state';
 import { FINAL_LEVEL, LEVELS } from './levels';
-import { DOOR } from './table';
+import { ballsDrawnByCore } from './render/hooks';
+import { CATEGORY, DOOR } from './table';
 import { NO_CONTROLS, TRANSITION_MS, World, type Controls, type GameEvent } from './world';
 
 const { Body } = Matter;
@@ -458,6 +459,103 @@ describe('world', () => {
       expect(world.game).toMatchObject({ status: 'ready', level: 0, score: 0, ballsLeft: 3, doorOpen: false });
       expect(world.finalTarget).toBeNull();
       expect(world.ballOnPlunger).toBe(true);
+    });
+  });
+
+  describe('several balls', () => {
+    /** A world in play with a second ball resting in the open table. */
+    const twoBalls = () => {
+      const world = new World();
+      world.game.status = 'playing';
+      placeBall(world, TABLE.centerX, 500);
+      const second = world.addBall({ x: TABLE.centerX - 60, y: 500 });
+      return { world, second };
+    };
+
+    it('a second ball added with addBall collides and scores', () => {
+      const world = new World();
+      world.game.status = 'playing';
+      const bumper = world.table.bumpers[0]!;
+      const second = world.addBall({ x: bumper.x, y: bumper.y - bumper.r - 15 }, { x: 0, y: 3 });
+      expect(world.balls).toHaveLength(2);
+      expect(world.ballOf(second.body)).toBe(second);
+      let maxY = -Infinity;
+      run(world, 8, {}, () => (maxY = Math.max(maxY, second.body.position.y)));
+      expect(world.shots.bumper?.['0']).toBe(1);
+      expect(world.game.score).toBeGreaterThanOrEqual(100);
+      // Kicked back up off the bumper instead of passing through it.
+      expect(maxY).toBeLessThan(bumper.y);
+      expect(second.body.velocity.y).toBeLessThan(0);
+    });
+
+    it('every per-ball loop runs 600 frames with two balls without throwing', () => {
+      const { world } = twoBalls();
+      world.forceDoorOpen();
+      for (const ball of world.balls) ball.flipped = true;
+      expect(() =>
+        run(world, 600, {}, () => {
+          // Keep both balls on the table and the game going.
+          if (world.balls.length < 2) world.addBall({ x: TABLE.centerX, y: 300 });
+          world.game.ballsLeft = 3;
+          if (world.transition) world.transition = null;
+        }),
+      ).not.toThrow();
+      expect(world.balls.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('the gate closes and the door opens per ball', () => {
+      const { world, second } = twoBalls();
+      run(world, 2);
+      expect(second.body.collisionFilter.mask! & CATEGORY.GATE).toBe(CATEGORY.GATE);
+      world.forceDoorOpen();
+      expect(world.balls.every((b) => (b.body.collisionFilter.mask! & CATEGORY.DOOR) === 0)).toBe(true);
+      // A ball added while the door is open can use it too.
+      expect(world.addBall({ x: 200, y: 400 }).body.collisionFilter.mask! & CATEGORY.DOOR).toBe(0);
+    });
+
+    it('with two balls a drain removes one and costs no ball', () => {
+      const { world, second } = twoBalls();
+      const events: GameEvent[] = [];
+      Body.setPosition(second.body, { x: TABLE.centerX, y: 860 });
+      run(world, 30, {}, () => events.push(...world.takeEvents()));
+      expect(world.balls).toHaveLength(1);
+      expect(world.balls[0]!.body).not.toBe(second.body);
+      expect(world.game).toMatchObject({ status: 'playing', ballsLeft: 3 });
+      expect(world.ballSaves).toBe(0);
+      expect(events).not.toContain('drain');
+    });
+
+    it('through the door every other ball is removed', () => {
+      const { world, second } = twoBalls();
+      world.forceDoorOpen();
+      second.flipped = true;
+      Body.setPosition(second.body, { x: DOOR.x, y: 70 });
+      Body.setVelocity(second.body, { x: 0, y: -14 });
+      run(world, 20);
+      expect(world.transition).toMatchObject({ toLevel: 1 });
+      expect(world.balls).toEqual([second]);
+      expect(second.state).toBe('parked');
+    });
+
+    it('the last ball is parked, never removed', () => {
+      const world = new World();
+      const only = world.balls[0]!;
+      world.removeBall(only);
+      expect(world.balls).toEqual([only]);
+      expect(only.state).toBe('parked');
+    });
+
+    it('a captured ball is drawn and a parked one is not', () => {
+      const { world, second } = twoBalls();
+      second.state = 'captured';
+      expect(ballsDrawnByCore(world)).toEqual(world.balls);
+      second.layer = 'upper';
+      expect(ballsDrawnByCore(world)).toEqual([world.balls[0]]);
+      second.layer = 'lower';
+      world.removeBall(world.balls[0]!);
+      world.removeBall(second);
+      expect(second.state).toBe('parked');
+      expect(ballsDrawnByCore(world)).toEqual([]);
     });
   });
 });

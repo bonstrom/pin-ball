@@ -49,4 +49,10 @@ describe('sounds', () => {
     expect(started).toHaveLength(SOUNDS.victory.length);
     expect(Math.min(...started)).toBe(1);
   });
+
+  it('an event with no sound in the table is silent', () => {
+    const missing = 'notYetVoiced' as GameEvent;
+    expect(SOUNDS[missing]).toEqual([]);
+    expect(() => play(missing)).not.toThrow();
+  });
 });
