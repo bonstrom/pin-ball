@@ -1,0 +1,61 @@
+# Issue 11: Tuning, docs and deploy
+
+Wave 4. Needs: all other issues merged into `main`.
+Design and rules: `plans/pinball-upgrade.md`. Read every earlier Phase Summary first.
+
+Make the whole game harder than it was before this work, document it, and deploy once the user
+has approved it locally.
+
+Status: Not started   <!-- Not started | In progress | Complete -->
+
+**Tuning**
+- [ ] Baseline: on commit `e5d8377` (before this work) run
+      `AUTOPLAY=1 MINUTES=10 npx vitest run src/autoplay.test.ts --silent=false` in a temporary
+      worktree and record minutes-to-target per level here.
+- [ ] Run the same on current `main` with missions on and with missions off (add an env switch
+      `MISSIONS=0` to the bot run). Record points per minute for both, per level.
+- [ ] Set new targets in `src/levels.ts` so that, for the bot: with missions, minutes-to-target
+      is about 1.2× the baseline on levels 1–2 and about 1.5× on levels 3–6; without missions
+      it is at least 2× the baseline on levels 4–6. Level 1 must stay friendly: at most 1.3×.
+      Round targets to tidy numbers and record the before/after table here.
+- [ ] Sanity-check the reward sizes against the new targets: one mission award should be worth
+      roughly 10–15 % of the level target, a full set plus multiball roughly a third. Adjust
+      `POINTS.mission`, `POINTS.missionSet` and the door `pull` values only if needed, and
+      record every change.
+- [ ] Update the tests that name targets (`src/levels.test.ts`) and the README level table.
+
+**Whole-game checks**
+- [ ] A full-run test: a scripted world goes through all six levels using `forceDoorOpen` and
+      a ball placed at the door, with missions, multiball and each special triggered once on
+      the way, and ends in `won` with a consistent score and one high-score entry.
+- [ ] Performance: `src/render.test.ts`-style loop drawing 600 frames of a multiball on Nova
+      with the magnet active; record the average time per frame. If it is more than 1.5× the
+      same loop on commit `e5d8377`, find and fix the cause.
+- [ ] `npm run build`: record the bundle size next to the size on `e5d8377`.
+
+**Docs**
+- [ ] README: controls (`M`), rules for ramps, toys, missions, multiball, skill shot, combos,
+      bonus, each pony's special, the high-score table, music; the new level table; the new
+      dev settings; the tuning section's file list.
+- [ ] Update the memory note `pin-ball-deploy` only if the deploy procedure changed.
+- [ ] Fill in **Final Recap** and **Deployment Plan** in `plans/pinball-upgrade.md` and set
+      every status there.
+
+**Deploy (only after the user says so)**
+- [ ] Commit and push `main`. Serve the build locally for the user:
+      `npm run build && npx vite preview` (http://localhost:4173/pin-ball/). Ask the user to
+      play it and approve. Apply their feedback as extra checkboxes in this file.
+- [ ] After approval: `npm run deploy`, then confirm https://bonstrom.github.io/pin-ball
+      serves the new build (the page's script file name matches the one in `dist/index.html`).
+
+### Verification Plan
+- `npm test && npm run build`: green.
+- The autoplay table meets the ratios above; pasted below with the baseline.
+- `grep -ciE "ramp|mission|multiball|skill shot|combo|spinner|saucer|high score|music" README.md`
+  prints at least 9, and a read-through confirms every row of the main plan's design table has
+  a README paragraph.
+- After deploy: `curl -s https://bonstrom.github.io/pin-ball/ | grep -o 'assets/[^"]*\.js'`
+  prints the same file name as `grep -o 'assets/[^"]*\.js' dist/index.html`.
+
+### Phase Summary
+_(write when phase completes)_

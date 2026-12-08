@@ -1,0 +1,57 @@
+# Issue 05: Skill shot, combos and end-of-ball bonus
+
+Wave 1. Needs: 01. Parallel with: 02, 03, 04, 06, 07. Blocks: 09.
+Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `01-foundation.md`.
+
+All awards here count towards the door and are multiplied by the level number.
+
+Status: Not started   <!-- Not started | In progress | Complete -->
+
+**Skill shot**
+- [ ] New pure module `src/skill-shot.ts`: when a ball is served, one of the table's rollovers
+      is chosen as the lit skill-shot lane (rotate through them ball by ball; a table with one
+      rollover always uses it). Hitting it before the ball touches a flipper and within 6 s of
+      launch awards `POINTS.skillShot = 1500` and emits `skillShot`. Touching a flipper, or the
+      timeout, ends the chance. Not offered on a ball-saver re-serve.
+- [ ] The plunger already has variable power (`PLUNGER.minSpeed..maxSpeed`); check with a test
+      sweep over plunger power that on every table at least one power band reaches the lit
+      lane and at least one misses it. If a table has no such band, note it for issue 08
+      instead of changing the layout here.
+- [ ] `src/render/scoring-extras.ts`: the lit lane pulses while the chance is open; "SKILL
+      SHOT!" in the popup slot on success.
+
+**Combos**
+- [ ] New pure module `src/combo.ts`: a combo shot is any event in a configurable set
+      (`COMBO.kinds` in `src/config.ts`; start with `bank`, and include `ramp`, `saucer`,
+      `spinner`'s first half-turn and `mover` by name so they join in once issues 02 and 03 are
+      merged; unknown kinds simply never fire). Two combo shots within 4 s make a 2-combo, and
+      so on up to 5; each step awards `POINTS.combo = 250 × step`. Emits `combo`.
+- [ ] Show "COMBO ×N" in the popup slot with a short timer bar.
+
+**End-of-ball bonus**
+- [ ] New pure module `src/bonus.ts`: per ball, count bumper hits, targets, and combo shots.
+      When the ball is lost (not when saved, not when leaving through the door) award
+      `bumpers × 10 + targets × 50 + comboShots × 100` base points.
+- [ ] `src/world.ts`: after a drain, hold the next serve for up to 2 s while the bonus counts
+      up (a `bonusCount` state the renderer reads); any flipper press skips it. The bonus is
+      added before the game-over check so it can open the door and counts for the high score.
+- [ ] Draw the count-up card in the popup slot; sound `bonusTick` per step and `bonusDone`.
+
+**Shared**
+- [ ] `src/config.ts`: the point values and `COMBO` settings above. `src/sound.ts`:
+      `skillShot`, `combo` (pitch rises with the step), `bonusTick`, `bonusDone`.
+- [ ] Dev setting `?bonus=N` shows the count-up for N points.
+- [ ] Tests: `src/skill-shot.test.ts`, `src/combo.test.ts`, `src/bonus.test.ts` for the pure
+      rules (timing windows, caps, rotation, multiplier), plus `src/world.test.ts` cases: skill
+      shot awarded from a real plunger launch on Buttercup; not awarded after a flipper touch;
+      bonus paid on drain, not on ball save; bonus on the last ball is added before game over.
+
+### Verification Plan
+- `npx vitest run src/skill-shot.test.ts src/combo.test.ts src/bonus.test.ts src/world.test.ts`:
+  all pass.
+- `npm test && npm run build`: green.
+- The plunger-power sweep test prints, per table, which power bands hit the lit lane; record
+  the table in the Phase Summary.
+
+### Phase Summary
+_(write when phase completes)_

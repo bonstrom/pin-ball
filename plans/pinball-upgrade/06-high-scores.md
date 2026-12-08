@@ -1,0 +1,54 @@
+# Issue 06: High-score table with initials
+
+Wave 1. Needs: 01. Parallel with: 02, 03, 04, 05, 07.
+Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `01-foundation.md`.
+
+A top-10 table kept in this browser. When a game ends (game over or win) with a score that
+makes the table, the player confirms three initials, pre-filled with the last ones used.
+
+Status: Not started   <!-- Not started | In progress | Complete -->
+
+- [ ] New pure module `src/high-scores.ts`: `Entry { initials, score, level, won, date }`;
+      `qualifies(table, score)` (score > 0 and better than the 10th entry, or fewer than 10);
+      `insert(table, entry)` (sorted by score, newest first on ties, cut to 10, returns the
+      rank); `parse(json)` that tolerates missing or corrupt data and returns `[]`.
+- [ ] Storage in new `src/storage.ts` (the only place that touches `localStorage`, all calls in
+      try/catch as today): key `pinball.highScores` for the table and `pinball.initials` for the
+      last initials. Migration: if the table is empty and the old `pinball.highScore` is above
+      0, create one entry with initials `---` from it. Keep writing `pinball.highScore` too, so
+      an older cached build still works.
+- [ ] `GameState.highScore` stays as the top score; seed it from the table's first entry.
+- [ ] New pure module `src/initials.ts`: state `{ letters: [a, b, c], cursor }`, with actions
+      `type(letter)`, `up()`, `down()`, `left()`, `right()`, `backspace()`. Alphabet A–Z plus
+      space. Starts from the saved initials, or `AAA` the first time.
+- [ ] `src/main.ts`: when the game ends and the score qualifies, enter an `enteringInitials`
+      mode: keyboard letters type, ↑/↓ change the letter, ←/→ move, Enter saves; Enter with
+      nothing changed also saves (one press when pre-filled). Only after saving does Enter (or
+      a tap) start a new game. A score that does not qualify skips entry, as today.
+- [ ] `src/input.ts`: expose typed letter keys and ↑ for the entry mode without changing the
+      play controls (flippers must not start a new game or change letters by accident: ignore
+      input for the first 600 ms of the card).
+- [ ] `src/touch.ts`: on the entry card, tap zones for an up and a down arrow above and below
+      each letter and an "OK" button; they are reported as taps the same way as today's
+      `pause` / `shot` zones.
+- [ ] `src/render/high-scores.ts` (cards hook): on the game-over and win cards draw the entry
+      row (three big letters with arrows, the active one highlighted) when entering, then the
+      top-10 table with rank, initials, score and pony reached; the new entry is highlighted. A
+      win is marked with a star. The cards must still fit the 600×900 table on a phone.
+- [ ] HUD "best" keeps showing the top score.
+- [ ] Dev settings: `?demo=initials` shows the entry card; `?demo=scores` shows a full table of
+      sample entries.
+- [ ] Tests: `src/high-scores.test.ts` (qualify, insert order, ties, cut to 10, corrupt JSON,
+      migration from the old key), `src/initials.test.ts` (typing, wrap-around, cursor,
+      pre-fill), `src/touch.test.ts` cases for the new zones, `src/render.test.ts` drawing both
+      cards with 0 and 10 entries.
+
+### Verification Plan
+- `npx vitest run src/high-scores.test.ts src/initials.test.ts src/touch.test.ts src/render.test.ts`:
+  all pass.
+- `npm test && npm run build`: green.
+- A test simulating two games in a row with a stub storage: the first asks for initials from
+  `AAA`, the second is pre-filled with the first game's initials and saves with a single Enter.
+
+### Phase Summary
+_(write when phase completes)_
