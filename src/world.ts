@@ -239,13 +239,14 @@ export class World {
 
   /**
    * The one way to say "this element was hit": adds 1 to `shots[kind][id]` and calls every
-   * feature's `onShot`. The core reports `bumper`, `slingshot`, `rollover` (id = index),
-   * `target` (id = `bank:index`) and `bank` (id = bank index), for ball and bullet hits alike.
+   * feature's `onShot`. `ball` is the ball that made the shot, or null for a bullet (or none).
+   * The core reports `bumper`, `slingshot`, `rollover` (id = index), `target` (id =
+   * `bank:index`) and `bank` (id = bank index), for ball and bullet hits alike.
    */
-  shot(kind: string, id = ''): void {
+  shot(kind: string, id = '', ball: Ball | null = null): void {
     const counts = (this.shots[kind] ??= {});
     counts[id] = (counts[id] ?? 0) + 1;
-    for (const f of this.features) f.onShot?.(this, kind, id);
+    for (const f of this.features) f.onShot?.(this, kind, id, ball);
   }
 
   /** Lights the body with this label for `ms` (the renderer sparks the elements it knows). */
@@ -706,8 +707,9 @@ export class World {
     this.cooldowns.set(key, this.time + HIT_COOLDOWN_MS);
     this.flash(other.label, kind === 'rollover' ? 600 : FLASH_MS);
     this.emit(kind);
-    this.shot(kind, shotId);
-    if (bankDone) this.shot('bank', id);
+    const ball = this.ballOf(mover) ?? null;
+    this.shot(kind, shotId, ball);
+    if (bankDone) this.shot('bank', id, ball);
   }
 
   private updateBanks(): void {

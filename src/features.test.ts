@@ -199,6 +199,40 @@ describe('features', () => {
     expect(world.shots).toEqual({});
   });
 
+  it('onShot tells who made the shot: the ball, or null for a bullet', () => {
+    const shots: [string, string, Ball | null][] = [];
+    const world = new World(0, [{ onShot: (_, kind, id, ball) => shots.push([kind, id, ball]) }]);
+    world.game.status = 'playing';
+    const extra = world.addBall({ x: 400, y: 400 });
+    world.shot('ramp', 'left', extra);
+    world.shot('combo');
+    expect(shots).toEqual([
+      ['ramp', 'left', extra],
+      ['combo', '', null],
+    ]);
+
+    // A ball on a bumper passes itself.
+    shots.length = 0;
+    const bumper = world.table.bumpers[0]!;
+    Body.setPosition(extra.body, { x: bumper.x, y: bumper.y - bumper.r - 15 });
+    Body.setVelocity(extra.body, { x: 0, y: 3 });
+    run(world, 8);
+    expect(shots.find(([kind]) => kind === 'bumper')?.[2]).toBe(extra);
+
+    // A bullet on a bumper passes null.
+    shots.length = 0;
+    world.charge.value = world.charge.threshold;
+    run(world, 1, { space: true, spacePressed: true });
+    run(world, 1);
+    const bullet = world.bullets[0]!.body;
+    Body.setPosition(bullet, { x: bumper.x, y: bumper.y + bumper.r + 12 });
+    Body.setVelocity(bullet, { x: 0, y: -10 });
+    run(world, 6);
+    const hit = shots.find(([kind, id]) => kind === 'bumper' && id === '0');
+    expect(hit).toBeDefined();
+    expect(hit![2]).toBeNull();
+  });
+
   it('two multipliers of 2 give ×4; they are cleared on a level change', () => {
     const { log, feature } = recorder();
     const world = new World(0, [feature]);

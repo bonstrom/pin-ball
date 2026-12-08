@@ -28,8 +28,11 @@ export interface Feature {
    * a bullet (`mover.label`). A kind may be handled only once (the world throws on a duplicate).
    */
   hits?: Record<string, HitHandler>;
-  /** Something was hit (`world.shot(kind, id)`); `id` is `''` when the element has none. */
-  onShot?(world: World, kind: string, id: string): void;
+  /**
+   * Something was hit (`world.shot(kind, id, ball)`); `id` is `''` when the element has none.
+   * `ball` is the ball that made the shot, or null when a bullet (the magic sparkle) did.
+   */
+  onShot?(world: World, kind: string, id: string, ball: Ball | null): void;
   /** Points were added; `points` are after all multipliers. `kind` is a `POINTS` key, or the kind given to `scorePoints`. */
   onScore?(world: World, kind: string, points: number): void;
   /** A ball was put on the plunger. `saved` = the ball saver re-served it. */
