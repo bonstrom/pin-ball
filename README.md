@@ -84,3 +84,17 @@ Each pony has her own table layout, colours and symbol.
 - `AUTOPLAY=1 MINUTES=6 npx vitest run src/autoplay.test.ts --silent=false` runs a simple bot on
   every table and prints points per minute, minutes to reach each target, and time to get
   through the open door.
+
+## Performance
+
+- Add `?perf=1` to the address (it works on the live site too:
+  <https://bonstrom.github.io/pin-ball/?perf=1>) for a small overlay in the top-left corner:
+  frames per second, update and draw time, input delay (touch or key to the frame that shows
+  it), physics steps per frame, canvas size, `devicePixelRatio`, display refresh rate and audio
+  latency. Averages, 95th percentile and worst over the last 300 frames.
+- `npm run perf` builds the game and plays every level for 20 s in headless Chromium with a
+  phone viewport under 4× and 6× CPU throttling, with scripted held and 30 ms flipper taps, and
+  prints a table (`-- --json out.json` also writes it to a file). It draws in software, so use it
+  to compare before and after a change, with nothing else running.
+- `npm run perf:check` checks the canvas calls per frame against a recorded budget and the
+  physics step time. Neither it nor the bench is part of `npm test`.

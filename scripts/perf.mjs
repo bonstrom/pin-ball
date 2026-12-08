@@ -100,10 +100,12 @@ async function runLevel(context, url, rate, level) {
   const info = await page.evaluate((lvl) => {
     const { world } = window.__pinball;
     world.jumpToLevel(lvl - 1);
-    // Keep the game going and the door shut (as the autoplay bot does), so every tap can count.
+    // Keep the game going and the door shut, so every tap can count: no game over, and level
+    // points kept at 0 so the door never opens (a ball through it would start a level change,
+    // which ignores the flippers for 2 s).
     setInterval(() => {
       world.game.ballsLeft = Math.max(world.game.ballsLeft, 2);
-      world.game.doorOpen = true;
+      world.game.levelScore = 0;
       if (world.game.status === 'gameOver') world.restart();
     }, 250);
     const r = document.querySelector('#game').getBoundingClientRect();
@@ -129,7 +131,9 @@ async function runLevel(context, url, rate, level) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   const launchIfWaiting = async () => {
-    if (await page.evaluate(() => window.__pinball.world.ballOnPlunger)) await touch(PLUNGER, 500 + Math.random() * 300);
+    if (!(await page.evaluate(() => window.__pinball.world.ballOnPlunger))) return false;
+    await touch(PLUNGER, 500 + Math.random() * 300);
+    return true;
   };
 
   // Settle, launch, then measure.
@@ -138,6 +142,7 @@ async function runLevel(context, url, rate, level) {
   await page.evaluate(() => window.__pinball.perf.reset());
   let taps = 0;
   let holds = 0;
+  let launches = 0;
   const end = Date.now() + seconds * 1000;
   let cycle = 0;
   while (Date.now() < end) {
@@ -149,7 +154,7 @@ async function runLevel(context, url, rate, level) {
     await touch(LEFT_BUTTON, TAP_MS);
     taps++;
     await sleep(300);
-    if (++cycle % 4 === 0) await launchIfWaiting();
+    if (++cycle % 4 === 0 && (await launchIfWaiting())) launches++;
   }
   // Let the last tap reach the screen.
   await sleep(300);
@@ -174,6 +179,9 @@ async function runLevel(context, url, rate, level) {
     tapsSent: taps,
     holdsMoved: s.flips.right,
     holdsSent: holds,
+    /** Touches the page saw (pointerdown), against touches sent: a gap means lost before the game. */
+    pressesSeen: s.presses,
+    pressesSent: taps + holds + launches,
   };
 }
 
@@ -198,6 +206,9 @@ function table(results) {
     lines.push(
       `| all | ${f1(mean('fps'))} | ${f1(mean('updateMs'))} | ${f1(mean('drawMs'))} / ${f1(mean('drawP95'))} | ${f1(mean('delayAvg'))} / ${f1(mean('delayP95'))} | ${sum('tapsMoved')} / ${sum('tapsSent')} | ${sum('holdsMoved')} / ${sum('holdsSent')} |`,
     );
+    const seen = sum('pressesSeen');
+    const sent = sum('pressesSent');
+    if (seen !== sent) lines.push(`(the page saw ${seen} of ${sent} touches sent: the others never reached the game)`);
   }
   return lines.join('\n');
 }

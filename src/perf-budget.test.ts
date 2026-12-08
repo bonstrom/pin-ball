@@ -1,0 +1,140 @@
+/**
+ * Performance budget, skipped unless PERF=1 (`npm run perf:check`). Not part of `npm test`: a
+ * timing check fails at random on a busy machine, and agents run `npm test` side by side.
+ *
+ * 1. Canvas calls of one ordinary frame per level, on a stub canvas: total calls, gradients made
+ *    and non-zero `shadowBlur` sets (each one is a blurred shape). Fails when a level goes over
+ *    its budget below plus 25 %. When an issue adds drawing on purpose, the merger raises the
+ *    budget here (and says so).
+ * 2. Physics: 600 `world.step` calls on the busiest level take under 2 ms per step on average.
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { LEVELS } from './levels';
+import type { TouchView } from './touch';
+import { NO_CONTROLS, World, type Controls } from './world';
+
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+const ON = Boolean(env.PERF);
+
+interface Count {
+  calls: number;
+  gradients: number;
+  shadowBlurs: number;
+}
+
+/**
+ * Recorded budgets (one frame, door closed, ball on the plunger, touch buttons shown), per level 1-6.
+ * Recorded 2026-12-08 for issue 0b.
+ */
+const BUDGET: Count[] = [
+  { calls: 703, gradients: 20, shadowBlurs: 16 }, // L1 Buttercup
+  { calls: 833, gradients: 24, shadowBlurs: 21 }, // L2 Cider
+  { calls: 999, gradients: 22, shadowBlurs: 19 }, // L3 Confetti
+  { calls: 870, gradients: 26, shadowBlurs: 24 }, // L4 Crystal
+  { calls: 726, gradients: 19, shadowBlurs: 16 }, // L5 Gale
+  { calls: 1017, gradients: 23, shadowBlurs: 20 }, // L6 Nova
+];
+const SLACK = 1.25;
+
+const count: Count = { calls: 0, gradients: 0, shadowBlurs: 0 };
+
+/** A 2D context that accepts any call and counts calls, gradients and shadowBlur sets. */
+function countingContext(): CanvasRenderingContext2D {
+  const store: Record<string | symbol, unknown> = {};
+  const gradient = { addColorStop: () => undefined };
+  return new Proxy(store, {
+    get: (target, prop) =>
+      prop in target
+        ? target[prop]
+        : (..._args: unknown[]) => {
+            count.calls++;
+            if (prop === 'createLinearGradient' || prop === 'createRadialGradient') count.gradients++;
+            return gradient;
+          },
+    set: (target, prop, value) => {
+      if (prop === 'shadowBlur' && value !== 0) count.shadowBlurs++;
+      target[prop] = value;
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+}
+
+const stubCanvas = () => ({ width: 0, height: 0, style: {}, getContext: () => countingContext() });
+
+beforeAll(() => {
+  const g = globalThis as Record<string, unknown>;
+  g.window = { innerWidth: 412, innerHeight: 915, devicePixelRatio: 3, addEventListener: () => undefined };
+  g.document = { createElement: () => stubCanvas() };
+  g.Path2D = class {
+    moveTo() {}
+    lineTo() {}
+    arc() {}
+    closePath() {}
+  };
+});
+
+const touch: TouchView = { enabled: true, isDown: () => false };
+
+/** Canvas calls of one steady frame on `level` (0-based). */
+async function frameCount(level: number): Promise<Count> {
+  const { createRenderer } = await import('./render');
+  const draw = createRenderer(stubCanvas() as unknown as HTMLCanvasElement);
+  const world = new World();
+  world.jumpToLevel(level);
+  // The first frame also draws the cached backdrop; measure a later one.
+  for (let i = 0; i < 3; i++) {
+    world.step(NO_CONTROLS);
+    draw(world, touch);
+  }
+  world.step(NO_CONTROLS);
+  Object.assign(count, { calls: 0, gradients: 0, shadowBlurs: 0 });
+  draw(world, touch);
+  return { ...count };
+}
+
+describe.skipIf(!ON)('performance budget', () => {
+  it('draws each level within its canvas-call budget', async () => {
+    const rows: string[] = [];
+    const over: string[] = [];
+    for (let level = 0; level < LEVELS.length; level++) {
+      const got = await frameCount(level);
+      const budget = BUDGET[level]!;
+      rows.push(`  { calls: ${got.calls}, gradients: ${got.gradients}, shadowBlurs: ${got.shadowBlurs} }, // L${level + 1} ${LEVELS[level]!.pony}`);
+      for (const key of ['calls', 'gradients', 'shadowBlurs'] as const) {
+        if (got[key] > budget[key] * SLACK) over.push(`L${level + 1} ${key}: ${got[key]} > ${budget[key]} + 25 %`);
+      }
+    }
+    console.log(`Canvas calls per frame:\n${rows.join('\n')}`);
+    expect(over).toEqual([]);
+  });
+
+  it('steps the physics of the busiest level in under 2 ms on average', () => {
+    // Busiest = the most bodies in the engine.
+    let busiest = 0;
+    let most = 0;
+    for (let level = 0; level < LEVELS.length; level++) {
+      const w = new World();
+      w.jumpToLevel(level);
+      const bodies = w.engine.world.bodies.length;
+      if (bodies > most) [busiest, most] = [level, bodies];
+    }
+    const world = new World();
+    world.jumpToLevel(busiest);
+    // Launch the ball, then flip now and then so it keeps moving.
+    const controls = (i: number): Controls => ({
+      ...NO_CONTROLS,
+      down: i < 50,
+      left: i > 120 && i % 40 < 8,
+      right: i > 120 && (i + 20) % 40 < 8,
+    });
+    for (let i = 0; i < 60; i++) world.step(controls(i)); // warm-up (JIT)
+    const t0 = performance.now();
+    for (let i = 0; i < 600; i++) {
+      world.step(controls(i + 60));
+      world.game.ballsLeft = 3;
+    }
+    const perStep = (performance.now() - t0) / 600;
+    console.log(`Physics: L${busiest + 1} ${LEVELS[busiest]!.pony} (${most} bodies): ${perStep.toFixed(3)} ms per step`);
+    expect(perStep).toBeLessThan(2);
+  });
+});

@@ -134,7 +134,10 @@ satisfies it.
 5. Performance is checked here, not in the branches: after each merge, with nothing else
    running on the machine, run `npm run perf` and `npm run perf:check`. Timing numbers taken
    while several agents work at once mean nothing. Record the table in the merged issue's
-   Phase Summary; raise the draw budget on purpose if the issue added drawing.
+   Phase Summary; raise the draw budget on purpose if the issue added drawing (the `BUDGET`
+   table at the top of `src/perf-budget.test.ts`; say in the commit which level and why).
+   Compare with the last table recorded (issue 0b's Phase Summary, or the latest merged
+   issue's): input delay and taps moved must not get worse.
 6. Push `main` when the wave is green and update the status table below.
 
 ## For Future Agents
