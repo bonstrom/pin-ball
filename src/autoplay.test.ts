@@ -83,10 +83,30 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
       }
     }
     const avgDoor = times.length ? times.reduce((a, b) => a + b, 0) / times.length : Infinity;
-    console.log(
-      `L${level + 1} ${LEVELS[level]!.pony.padEnd(16)} ppm=${Math.round(ppm).toString().padStart(6)} ` +
-        `min-to-target=${(target / ppm).toFixed(1).padStart(5)} drains/min=${(drains / MINUTES).toFixed(1)} ` +
-        `door-entries=${times.length} avg-secs-to-door=${avgDoor.toFixed(0)} drains-while-door-open/min=${(doorDrains / MINUTES).toFixed(1)}`,
-    );
+    const run: Run = { level, ppm, target, drains, times, avgDoor, doorDrains };
+    console.log(`L${level + 1} ${LEVELS[level]!.pony.padEnd(16)} ` + COLUMNS.map((c) => `${c.title}=${c.value(run)}`).join(' '));
   }
 }, 900000);
+
+/** What one level's run measured. */
+interface Run {
+  level: number;
+  /** Points per minute with the door kept shut. */
+  ppm: number;
+  target: number;
+  drains: number;
+  /** Seconds from a serve to each door entry (or win). */
+  times: number[];
+  avgDoor: number;
+  doorDrains: number;
+}
+
+/** The report's columns, in order. A later issue adds a column as one entry. */
+const COLUMNS: { title: string; value: (run: Run) => string }[] = [
+  { title: 'ppm', value: (r) => Math.round(r.ppm).toString().padStart(6) },
+  { title: 'min-to-target', value: (r) => (r.target / r.ppm).toFixed(1).padStart(5) },
+  { title: 'drains/min', value: (r) => (r.drains / MINUTES).toFixed(1) },
+  { title: 'door-entries', value: (r) => String(r.times.length) },
+  { title: 'avg-secs-to-door', value: (r) => r.avgDoor.toFixed(0) },
+  { title: 'drains-while-door-open/min', value: (r) => (r.doorDrains / MINUTES).toFixed(1) },
+];

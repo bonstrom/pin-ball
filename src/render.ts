@@ -7,7 +7,10 @@ import { drawSymbol, starPath, type SymbolKind } from './symbols';
 import { DOOR, type Point, type Table } from './table';
 import { BUMPER_SYMBOL, mix, rgba, themeFor, type Theme } from './theme';
 import type { TouchView, Zone } from './touch';
-import { TRANSITION_MS, type World } from './world';
+import { ballsDrawnByCore, type CardLine, type DrawBallOptions, type DrawFrame, type DrawHook, type DrawHooks, type Kit } from './render/hooks';
+import { DRAW_HOOKS } from './render/index';
+import { scoreMultiplier } from './scoring';
+import { TRANSITION_MS, type Ball, type World } from './world';
 
 const VIEW_HEIGHT = TABLE.height + TABLE.hudHeight;
 const TAU = Math.PI * 2;
@@ -83,7 +86,11 @@ function seeded(seed: number) {
   };
 }
 
-export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?: TouchView) => void {
+/** `hooks`: the draw hooks to run (`DRAW_HOOKS` from `src/render/index.ts` unless a test passes its own). */
+export function createRenderer(
+  canvas: HTMLCanvasElement,
+  hooks: DrawHooks = DRAW_HOOKS,
+): (world: World, touch?: TouchView) => void {
   const ctx = canvas.getContext('2d')!;
   // Everything that never changes on a table (playfield art, walls, HUD panel) is drawn once.
   const backdrop = document.createElement('canvas');
@@ -172,19 +179,20 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     align: CanvasTextAlign = 'center',
     weight = '700',
     outline = 0,
+    c: CanvasRenderingContext2D = ctx,
   ) => {
-    ctx.font = `${weight} ${size}px ${FONT}`;
-    ctx.textAlign = align;
-    ctx.textBaseline = 'middle';
+    c.font = `${weight} ${size}px ${FONT}`;
+    c.textAlign = align;
+    c.textBaseline = 'middle';
     if (outline > 0) {
-      const fill = ctx.fillStyle;
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = outline;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-      ctx.strokeText(value, x, y);
-      ctx.fillStyle = fill;
+      const fill = c.fillStyle;
+      c.lineJoin = 'round';
+      c.lineWidth = outline;
+      c.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      c.strokeText(value, x, y);
+      c.fillStyle = fill;
     }
-    ctx.fillText(value, x, y);
+    c.fillText(value, x, y);
   };
 
   /**
@@ -446,7 +454,8 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
   let lastFrame = performance.now();
   let shown = 0;
   let wasBankDown: boolean[] = [];
-  const trail: Point[] = [];
+  /** Ball body -> its recent positions. */
+  const trails = new Map<unknown, Point[]>();
   const bulletTrails = new Map<unknown, Point[]>();
   let hittables: Map<string, Hittable> | null = null;
   /** performance.now() when the door (or star) opened on this table; null while closed. */
@@ -516,7 +525,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
   /** Spawns sparks and score popups for every hit since the last frame. */
   const detectHits = (world: World) => {
     hittables ??= buildHittables(world);
-    const multiplier = LEVELS[world.game.level]!.multiplier;
+    const multiplier = scoreMultiplier(world.game, world.multipliers);
     for (const [label, until] of world.flashes) {
       if (seenFlash.get(label) === until) continue;
       seenFlash.set(label, until);
@@ -1103,7 +1112,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     button(TOUCH.rightButtonX, 'right', 1);
 
     // Plunger handle: a down-chevron above the knob while a ball waits there.
-    if (world.ballOnPlunger && !world.ball.isStatic) {
+    if (world.ballOnPlunger && world.balls[0]!.state === 'live') {
       const x = TABLE.laneCenterX;
       const y = PLUNGER.restY - 70;
       const down = held('plunger');
@@ -1174,61 +1183,74 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     circle(ctx, x, y, 5);
   };
 
-  const drawTrail = (points: Point[], radius: number, color: string) => {
+  const drawTrail = (c: CanvasRenderingContext2D, points: Point[], radius: number, color: string) => {
     points.forEach((p, i) => {
       const k = (i + 1) / points.length;
-      ctx.fillStyle = rgba(color, 0.3 * k * k);
-      circle(ctx, p.x, p.y, radius * (0.35 + 0.65 * k));
+      c.fillStyle = rgba(color, 0.3 * k * k);
+      circle(c, p.x, p.y, radius * (0.35 + 0.65 * k));
     });
   };
 
-  const drawBall = (world: World, now: number) => {
-    const { x, y } = world.ball.position;
-    const last = trail[trail.length - 1];
-    // A big jump means a new ball was served; don't streak across the table.
-    if (last && Math.hypot(last.x - x, last.y - y) > 80) trail.length = 0;
-    if (world.game.status !== 'paused') {
-      trail.push({ x, y });
-      if (trail.length > 14) trail.shift();
-    }
-    drawTrail(trail, PHYSICS.ballRadius, theme.magic);
+  /** The pearly ball with its trail. `scale` and `lift` let an upper-layer ball look raised. */
+  const drawBall = (c: CanvasRenderingContext2D, ball: Ball, { now, trail, scale: size = 1, lift = 6 }: DrawBallOptions) => {
+    const { x, y } = ball.body.position;
+    const r = PHYSICS.ballRadius * size;
+    if (trail) drawTrail(c, trail, r, theme.magic);
 
-    const r = PHYSICS.ballRadius;
     // Contact shadow right under the ball, and a softer one cast down-right.
-    const contact = ctx.createRadialGradient(x + 2, y + 4, 1, x + 2, y + 4, r * 1.1);
+    const contact = c.createRadialGradient(x + 2, y + 4, 1, x + 2, y + 4, r * 1.1);
     contact.addColorStop(0, rgba(theme.outline, 0.4));
     contact.addColorStop(1, rgba(theme.outline, 0));
-    ctx.fillStyle = contact;
-    circle(ctx, x + 2, y + 4, r * 1.1);
+    c.fillStyle = contact;
+    circle(c, x + 2, y + 4, r * 1.1);
 
     // Pearly ball, lit from the top-left, with the table's colour reflected underneath.
-    dropShadow(ctx, 6, 0.35);
-    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r);
+    dropShadow(c, lift, 0.35);
+    const g = c.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r);
     g.addColorStop(0, WHITE);
     g.addColorStop(0.5, '#f3eefc');
     g.addColorStop(0.85, '#c9c2de');
     g.addColorStop(1, '#a39cbd');
-    ctx.fillStyle = g;
-    circle(ctx, x, y, r);
-    noGlow(ctx);
-    ctx.strokeStyle = rgba(mix(theme.bgBottom, theme.accent, 0.3), 0.7);
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(x, y, r - 1.5, Math.PI * 0.15, Math.PI * 0.85);
-    ctx.stroke();
-    ctx.lineWidth = 2;
+    c.fillStyle = g;
+    circle(c, x, y, r);
+    noGlow(c);
+    c.strokeStyle = rgba(mix(theme.bgBottom, theme.accent, 0.3), 0.7);
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.arc(x, y, r - 1.5, Math.PI * 0.15, Math.PI * 0.85);
+    c.stroke();
+    c.lineWidth = 2;
     theme.walls.slice(0, 3).forEach((w, i) => {
       const a = now / 700 + (i * TAU) / 3;
-      ctx.strokeStyle = rgba(w, 0.55);
-      ctx.beginPath();
-      ctx.arc(x, y, r - 2, a, a + 0.9);
-      ctx.stroke();
+      c.strokeStyle = rgba(w, 0.55);
+      c.beginPath();
+      c.arc(x, y, r - 2, a, a + 0.9);
+      c.stroke();
     });
-    ctx.strokeStyle = rgba(theme.outline, 0.45);
-    ctx.lineWidth = 1;
-    circle(ctx, x, y, r, false);
-    ctx.fillStyle = rgba(WHITE, 0.95);
-    circle(ctx, x - r * 0.38, y - r * 0.42, r * 0.22);
+    c.strokeStyle = rgba(theme.outline, 0.45);
+    c.lineWidth = 1;
+    circle(c, x, y, r, false);
+    c.fillStyle = rgba(WHITE, 0.95);
+    circle(c, x - r * 0.38, y - r * 0.42, r * 0.22);
+  };
+
+  /** Every lower-layer ball in play (`live` or `captured`), each with its own trail. */
+  const drawBalls = (world: World, now: number) => {
+    const drawn = ballsDrawnByCore(world);
+    for (const ball of drawn) {
+      const { x, y } = ball.body.position;
+      let trail = trails.get(ball.body);
+      if (!trail) trails.set(ball.body, (trail = []));
+      const last = trail[trail.length - 1];
+      // A big jump means the ball was moved (served, released); don't streak across the table.
+      if (last && Math.hypot(last.x - x, last.y - y) > 80) trail.length = 0;
+      if (world.game.status !== 'paused') {
+        trail.push({ x, y });
+        if (trail.length > 14) trail.shift();
+      }
+      drawBall(ctx, ball, { now, trail });
+    }
+    for (const body of trails.keys()) if (!drawn.some((b) => b.body === body)) trails.delete(body);
   };
 
   const drawBullets = (world: World, now: number) => {
@@ -1274,28 +1296,37 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
 
   // ---------- HUD and overlays ----------
 
-  const bar = (x: number, y: number, w: number, h: number, k: number, colors: string[], pulse = 0) => {
-    ctx.fillStyle = rgba(theme.outline, 0.14);
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, h / 2);
-    ctx.fill();
+  const bar = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    k: number,
+    colors: string[],
+    pulse = 0,
+    c: CanvasRenderingContext2D = ctx,
+  ) => {
+    c.fillStyle = rgba(theme.outline, 0.14);
+    c.beginPath();
+    c.roundRect(x, y, w, h, h / 2);
+    c.fill();
     if (k > 0) {
-      const g = ctx.createLinearGradient(x, 0, x + w, 0);
-      colors.forEach((c, i) => g.addColorStop(colors.length === 1 ? 0 : i / (colors.length - 1), c));
-      if (pulse > 0) glow(ctx, colors[colors.length - 1]!, 6 + 8 * pulse, 0.8);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.roundRect(x, y, Math.max(h, w * Math.min(1, k)), h, h / 2);
-      ctx.fill();
-      noGlow(ctx);
-      ctx.fillStyle = rgba(WHITE, 0.5);
-      ctx.fillRect(x + h / 2, y + 1.5, Math.max(0, w * Math.min(1, k) - h), 1.5);
+      const g = c.createLinearGradient(x, 0, x + w, 0);
+      colors.forEach((color, i) => g.addColorStop(colors.length === 1 ? 0 : i / (colors.length - 1), color));
+      if (pulse > 0) glow(c, colors[colors.length - 1]!, 6 + 8 * pulse, 0.8);
+      c.fillStyle = g;
+      c.beginPath();
+      c.roundRect(x, y, Math.max(h, w * Math.min(1, k)), h, h / 2);
+      c.fill();
+      noGlow(c);
+      c.fillStyle = rgba(WHITE, 0.5);
+      c.fillRect(x + h / 2, y + 1.5, Math.max(0, w * Math.min(1, k) - h), 1.5);
     }
-    ctx.strokeStyle = rgba(theme.outline, 0.35);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, h / 2);
-    ctx.stroke();
+    c.strokeStyle = rgba(theme.outline, 0.35);
+    c.lineWidth = 1;
+    c.beginPath();
+    c.roundRect(x, y, w, h, h / 2);
+    c.stroke();
   };
 
   const drawHud = (world: World, now: number) => {
@@ -1335,12 +1366,15 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     ctx.fillStyle = theme.accent;
     drawSymbol(ctx, 'heart', x + w + 9, 25, 6);
 
-    // Right: best score, balls left, and the magic (charge) meter below them.
-    const right = TABLE.width - 14;
+    // Best score under the total. (It sat at the top right until issue 0a, which keeps that
+    // corner free for the mute, sun/moon and difficulty slots: see HUD_SLOTS in src/render/hooks.ts.)
     ctx.fillStyle = rgba(theme.text, 0.75);
-    text('BEST', right - 70, 14, 10, 'right', '800');
+    text('BEST', 14, 62, 10, 'left', '800');
     ctx.fillStyle = theme.text;
-    text(game.highScore.toLocaleString('en-US'), right, 14, 14, 'right', '800');
+    text(game.highScore.toLocaleString('en-US'), 46, 62, 11, 'left', '800');
+
+    // Right: balls left, and the magic (charge) meter below them.
+    const right = TABLE.width - 14;
 
     const full = isFull(charge);
     const pulse = full ? 0.5 + 0.5 * Math.sin(now / 120) : 0;
@@ -1367,45 +1401,45 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
   };
 
   /** A rounded card in the middle of the table. Lines are [text, size, weight, colour]. */
-  const card = (lines: [string, number, string, string][], symbol: SymbolKind | null, now: number, alpha = 1) => {
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = rgba(theme.outline, 0.35);
-    ctx.fillRect(0, 0, TABLE.width, TABLE.height);
+  const card = (lines: CardLine[], symbol: SymbolKind | null, now: number, alpha = 1, c: CanvasRenderingContext2D = ctx) => {
+    c.globalAlpha = alpha;
+    c.fillStyle = rgba(theme.outline, 0.35);
+    c.fillRect(0, 0, TABLE.width, TABLE.height);
 
     const cw = 420;
     const ch = 70 + lines.reduce((sum, [, size]) => sum + size * 1.6, 0) + (symbol ? 60 : 0);
     const cx = TABLE.centerX - cw / 2;
     const cy = 430 - ch / 2;
-    glow(ctx, theme.accent, 24, 0.6);
-    ctx.fillStyle = rgba(WHITE, 0.95);
-    ctx.beginPath();
-    ctx.roundRect(cx, cy, cw, ch, 22);
-    ctx.fill();
-    noGlow(ctx);
-    const border = ctx.createLinearGradient(cx, 0, cx + cw, 0);
+    glow(c, theme.accent, 24, 0.6);
+    c.fillStyle = rgba(WHITE, 0.95);
+    c.beginPath();
+    c.roundRect(cx, cy, cw, ch, 22);
+    c.fill();
+    noGlow(c);
+    const border = c.createLinearGradient(cx, 0, cx + cw, 0);
     theme.walls.forEach((w, i) => border.addColorStop(i / Math.max(1, theme.walls.length - 1), w));
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 5;
-    ctx.stroke();
+    c.strokeStyle = border;
+    c.lineWidth = 5;
+    c.stroke();
 
     let y = cy + 36;
     if (symbol) {
-      drawSymbol(ctx, symbol, TABLE.centerX, y + 16, 30, Math.sin(now / 300) * 0.1);
+      drawSymbol(c, symbol, TABLE.centerX, y + 16, 30, Math.sin(now / 300) * 0.1);
       y += 60;
     }
     for (const [value, size, weight, color] of lines) {
       y += size * 0.8;
-      ctx.fillStyle = color;
-      text(value, TABLE.centerX, y, size, 'center', weight);
+      c.fillStyle = color;
+      text(value, TABLE.centerX, y, size, 'center', weight, 0, c);
       y += size * 0.8;
     }
     // A few hearts around the card.
     for (let i = 0; i < 6; i++) {
       const a = now / 1200 + (i * TAU) / 6;
-      ctx.fillStyle = rgba(theme.walls[i % theme.walls.length]!, 0.8);
-      drawSymbol(ctx, i % 2 ? 'heart' : 'sparkle', TABLE.centerX + Math.cos(a) * (cw / 2 + 4), 430 + Math.sin(a) * (ch / 2 + 4), 7);
+      c.fillStyle = rgba(theme.walls[i % theme.walls.length]!, 0.8);
+      drawSymbol(c, i % 2 ? 'heart' : 'sparkle', TABLE.centerX + Math.cos(a) * (cw / 2 + 4), 430 + Math.sin(a) * (ch / 2 + 4), 7);
     }
-    ctx.globalAlpha = 1;
+    c.globalAlpha = 1;
   };
 
   const blink = (now: number) => mix(theme.text, WHITE, 0.25 + 0.25 * Math.sin(now / 300));
@@ -1493,6 +1527,32 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     }
   };
 
+  // ---------- draw hooks (src/render/hooks.ts) ----------
+
+  /** The helpers handed to hooks as `frame.kit`. */
+  const kit: Kit = {
+    glow,
+    noGlow,
+    dropShadow,
+    line,
+    circle,
+    text: (c, value, x, y, size, align, weight, outline) => text(value, x, y, size, align, weight, outline, c),
+    candyPath,
+    bar: (c, x, y, w, h, k, colors, pulse) => bar(x, y, w, h, k, colors, pulse, c),
+    card: (c, lines, symbol, now, alpha) => card(lines, symbol, now, alpha, c),
+    popup,
+    burst,
+    drawBall,
+  };
+
+  const runHooks = (list: DrawHook[], c: CanvasRenderingContext2D, frame: DrawFrame) => {
+    for (const hook of list) {
+      c.save();
+      hook(c, frame);
+      c.restore();
+    }
+  };
+
   // ---------- frame ----------
 
   return (world: World, touchView?: TouchView) => {
@@ -1500,6 +1560,12 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     const now = performance.now();
     const dt = Math.min(50, now - lastFrame);
     lastFrame = now;
+    // 0..1 brightness of a flashing element, fading out over its flash.
+    const lit = (label: string) => {
+      const left = (world.flashes.get(label) ?? 0) - world.time;
+      return left > 0 ? Math.min(1, left / 150) : 0;
+    };
+    let newTable = false;
     if (backdropFor !== world.table) {
       theme = themeFor(LEVELS[world.game.level]!);
       drawBackdrop(world);
@@ -1509,7 +1575,14 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
       doorOpenedAt = null;
       particles.length = 0;
       popups.length = 0;
-      trail.length = 0;
+      trails.clear();
+      newTable = true;
+    }
+    const frame: DrawFrame = { world, now, theme, kit, touch, lit };
+    if (newTable && hooks.backdrop.length > 0) {
+      const c = backdrop.getContext('2d')!;
+      c.setTransform(scale, 0, 0, scale, 0, TABLE.hudHeight * scale);
+      runHooks(hooks.backdrop, c, frame);
     }
 
     const { status } = world.game;
@@ -1520,13 +1593,9 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     ctx.drawImage(backdrop, 0, 0);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     drawHud(world, now);
+    runHooks(hooks.hud, ctx, frame);
 
     ctx.translate(0, TABLE.hudHeight);
-    // 0..1 brightness of a flashing element, fading out over its flash.
-    const lit = (label: string) => {
-      const left = (world.flashes.get(label) ?? 0) - world.time;
-      return left > 0 ? Math.min(1, left / 150) : 0;
-    };
     drawCastle(world, now);
     drawGate(world);
     drawRollovers(world, lit);
@@ -1534,6 +1603,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     drawSlingshots(world, lit);
     drawBumpers(world, lit, now);
     drawFinalStar(world, now);
+    runHooks(hooks.underBall, ctx, frame);
     drawPlunger(world);
     drawFlipper(world.left);
     drawFlipper(world.right);
@@ -1542,9 +1612,11 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
     drawBallSaver(world, now);
     drawAim(world);
     drawBullets(world, now);
-    if (!world.ball.isStatic) drawBall(world, now);
+    drawBalls(world, now);
+    runHooks(hooks.overBall, ctx, frame);
     drawEffects();
     drawGlass();
     drawOverlays(world, now);
+    runHooks(hooks.cards, ctx, frame);
   };
 }
