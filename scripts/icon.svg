@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Pony Pinball's app icon: a pearly ball with a gold star on the page's pastel sky.
+  <!-- Pony Pinball's app icon: a pony's head with a pink mane and a gold star on the page's pastel sky.
        Everything that matters sits inside the middle 80% so Android's round/maskable crop keeps it.
        Rendered to public/icons by `npm run icons` (scripts/make-icons.mjs). -->
   <defs>
@@ -8,11 +8,15 @@
       <stop offset="0.55" stop-color="#e9ddff"/>
       <stop offset="1" stop-color="#cfe6ff"/>
     </radialGradient>
-    <radialGradient id="ball" cx="38%" cy="34%" r="70%">
+    <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="0.55" stop-color="#ece8f7"/>
-      <stop offset="1" stop-color="#c9c2de"/>
-    </radialGradient>
+      <stop offset="1" stop-color="#e6dcfa"/>
+    </linearGradient>
+    <linearGradient id="mane" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#ff7fc0"/>
+      <stop offset="0.55" stop-color="#ed4a9b"/>
+      <stop offset="1" stop-color="#a34fd0"/>
+    </linearGradient>
     <radialGradient id="star" cx="50%" cy="45%" r="60%">
       <stop offset="0" stop-color="#fff6c2"/>
       <stop offset="0.45" stop-color="#ffe680"/>
@@ -20,15 +24,47 @@
     </radialGradient>
   </defs>
   <rect width="512" height="512" fill="url(#sky)"/>
-  <!-- flippers -->
-  <g fill="#ed4a9b" stroke="#ffffff" stroke-width="8" stroke-linejoin="round">
-    <path d="M118 368 L226 410 L222 426 L110 392 Z"/>
-    <path d="M394 368 L286 410 L290 426 L402 392 Z"/>
+  <!-- glow behind the head -->
+  <circle cx="256" cy="250" r="190" fill="#ed4a9b" opacity="0.10"/>
+  <g stroke="#ffffff" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <!-- far ear -->
+    <path fill="#d9cdf2" d="M262 138 L292 72 Q318 104 312 146 Z"/>
+    <!-- head and neck -->
+    <path fill="url(#coat)"
+          d="M176 440 C168 360 150 296 168 228 C184 156 248 116 306 136 C346 150 364 190 372 230
+             C380 262 400 282 398 312 C396 342 360 356 330 346 C312 340 300 332 290 326
+             C298 370 314 404 338 440 Z"/>
+    <!-- mane down the neck -->
+    <path fill="url(#mane)"
+          d="M246 118 C176 96 106 146 100 236 C96 312 128 364 104 440 L214 440
+             C198 376 184 304 194 240 C200 190 222 152 262 140 Z"/>
+    <!-- forelock -->
+    <path fill="url(#mane)"
+          d="M240 120 C290 92 352 124 356 196 C338 168 314 156 290 158 C296 176 292 196 280 212
+             C278 176 264 146 240 120 Z"/>
+    <!-- near ear, in front of the mane -->
+    <path fill="url(#coat)" d="M204 168 L214 66 Q264 98 268 150 Z"/>
   </g>
-  <!-- ball -->
-  <circle cx="256" cy="222" r="118" fill="#ed4a9b" opacity="0.18"/>
-  <circle cx="256" cy="222" r="104" fill="url(#ball)" stroke="#ffffff" stroke-width="8"/>
+  <!-- mane highlights -->
+  <g fill="none" stroke="#ffd1ea" stroke-width="7" stroke-linecap="round" opacity="0.9">
+    <path d="M150 200 C134 262 150 330 146 400"/>
+    <path d="M286 126 C308 130 326 144 336 162"/>
+  </g>
+  <!-- inner ear -->
+  <path fill="#ffb8d9" d="M222 150 L227 98 Q250 118 253 146 Z"/>
+  <!-- cheek -->
+  <ellipse cx="300" cy="292" rx="24" ry="16" fill="#ff9ccb" opacity="0.55"/>
+  <!-- eye -->
+  <ellipse cx="322" cy="238" rx="21" ry="29" fill="#3b2466"/>
+  <ellipse cx="324" cy="246" rx="12" ry="17" fill="#7a5fc9"/>
+  <circle cx="330" cy="226" r="9" fill="#ffffff"/>
+  <circle cx="315" cy="252" r="4.5" fill="#ffffff"/>
+  <path d="M300 222 L286 212 M304 212 L294 198" stroke="#3b2466" stroke-width="6" stroke-linecap="round"/>
+  <!-- nostril and smile -->
+  <ellipse cx="380" cy="308" rx="5" ry="7" fill="#8a5a9a"/>
+  <path d="M338 328 Q358 340 378 330" fill="none" stroke="#8a5a9a" stroke-width="6" stroke-linecap="round"/>
   <!-- star -->
   <path fill="url(#star)" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"
+        transform="translate(392 132) scale(0.62) translate(-256 -222)"
         d="M256 160 L273 204 L320 206 L283 235 L296 281 L256 255 L216 281 L229 235 L192 206 L239 204 Z"/>
 </svg>
