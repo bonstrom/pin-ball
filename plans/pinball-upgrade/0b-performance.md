@@ -337,3 +337,15 @@ again on a real phone.
 - The canvas rectangle is not re-read straight away. `resize` and `orientationchange` drop it,
   and the next touch reads it once.
 - Low detail mode was not built (see its checkbox). No real-phone numbers have come back yet.
+
+#### Bench after the merge into `main` (2026-12-08, commit `915dcd2`, run alone)
+This is the table later merges compare with (`npm run perf`, canvas 824x1332, devicePixelRatio 3).
+
+| Throttling | fps | update ms | draw ms (avg / p95) | input delay ms (avg / p95) | taps moved / sent | holds moved / sent |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4x, all levels | 57.5 | 0.5 | 2.1 / 3.4 | 45.3 / 59.0 | 104 / 104 | 104 / 104 |
+| 6x, all levels | 39.1 | 1.0 | 3.3 / 5.3 | 66.4 / 87.7 | 93 / 93 | 93 / 93 |
+
+Per level at 4x, fps and input delay p95: L1 60.0 / 52.9, L2 57.5 / 60.8, L3 54.9 / 62.7,
+L4 55.7 / 58.8, L5 57.9 / 58.4, L6 59.2 / 60.2. `npm run perf:check`: 2 passed.
+`npm test`: 156 passed, 3 skipped.
