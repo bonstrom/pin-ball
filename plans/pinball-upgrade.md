@@ -182,7 +182,7 @@ satisfies it.
 | 3b | Pony specials | Complete (merged) |
 | 3c | Win bonus | Complete (merged) |
 | 4a | Light and dark mode | Complete (merged) |
-| 5a | Tuning, docs, deploy | Not started |
+| 5a | Tuning, docs, deploy | Complete except the deploy (targets guessed, not tuned, and performance accepted, both on the user's decision; deploy waits for the user) |
 
 ### Notes from the wave 1 merge (2026-12-08)
 Merged in file-name order at `68745af`: 415 tests pass, build and `npm run perf:check` pass.
@@ -264,7 +264,99 @@ no measurable cost of dark mode.
   no card up a mouse click on the table is still ignored (`77c1f47`).
 
 ## Final Recap
-_(write when all issues complete: summary of the entire piece of work)_
+Written by issue 5a on 2026-12-08, before the final deploy (the user deploys after play-testing).
+
+**What was built, per issue**
+- **0a Foundation:** the seams that let six issues work side by side: several balls, `Feature`
+  modules with hooks, draw hooks and the `Kit`, one path for a ball leaving play (`endBall`), HUD
+  slots and the popup slot. A refactor: the physics and rules did not change.
+- **0b Performance:** the flipper delay on phones. The pixel-ratio cap (2), an input latch so a
+  short tap is never lost, the glass and bumper rings cached; 4× fps 20 -> 58, input delay
+  p95 151 -> 56 ms. Left behind: `?perf=1`, `npm run perf`, `npm run perf:check`.
+- **1a Ramps and rails:** ramps entered by a strong shot, a raised rail that ignores everything
+  beneath it, a weak shot rolls back. Proven on Buttercup.
+- **1b Table toys:** spinners, saucers (a shared `capture()`) and moving targets. Proven on Cider.
+- **1c Multiball:** 3 balls, ×2 points, an 8 s grace period, the balls collide with each other.
+- **1d Scoring extras:** skill shot from the plunger, combos (×2 to ×5), the end-of-ball bonus with
+  a count-up card.
+- **1e High scores:** top 10 with three initials, in the browser, pre-filled with the last ones.
+- **1f Music:** one tune per pony made in code, a scheduler that pauses with the game, `M` and the
+  note icon mute everything.
+- **2a Table layouts:** all six tables redrawn with ramps, toys and a reserved zone for each
+  special; the autoplay bot fixed so its numbers are per table.
+- **2b Difficulty:** Easy / Normal / Hard on a start card and the end cards, one high-score table
+  per difficulty as tabs.
+- **3a Missions:** three named missions per pony shown in the HUD with the shots lit; mission 3
+  starts the multiball; the set repeats.
+- **3b Pony specials:** butterflies, falling apple, balloon lift, prism double points, wind gusts,
+  star magnet. None adds a physics body.
+- **3c Win bonus:** 50,000 + 25,000 per spare ball, flat, counted up on a win card before the
+  high-score table.
+- **4a Light and dark mode:** a night look with theme roles, following the device until `L` or the
+  sun / moon icon picks one; light mode unchanged.
+- **5a Wrap-up:** the popup slot shows one banner at a time (skill shot and combo wait for the
+  MULTIBALL banner); "BALL SAVER" hidden in a multiball; desktop card hints mention clicking; a
+  scripted full-game test on each difficulty; README rewritten; this recap.
+
+**What departed from the original design, and why**
+- **Targets were not tuned with the bot** (the design said they would be). On the user's decision
+  they were set by an educated guess from the bot's scoring rates (wave 3 notes): Normal 12,000 /
+  40,000 / 80,000 / 125,000 / 140,000 / 200,000, Hard 1.5× Normal, Easy the original targets. The
+  bot's run at these targets is in issue 5a's file.
+- **Performance:** wave 3 made the game slower (4× fps 57 -> about 51, input delay p95 60 -> 70
+  ms). The user played the deployed game on their phone, found it fine and accepted it; no fix.
+- The mission line reads "<pips> TITLE n/N" instead of "Mission 2/3: ..." (space); mission goals
+  are one kind each, so "both ramps then the saucer" style missions were not made.
+- Specials changed in small ways (3b): the prism is a sensor you roll over, not a solid target;
+  the balloon lifts to y 200, not 150; the magnet holds at most 1.3 s and always flings upward;
+  the wind is capped and fades near the flippers and walls so it never sends more balls to the
+  outlanes than still air.
+- Mouse: a mouse can click everything on a card (`77c1f47`), not only the keyboard; clicks on the
+  table still do nothing.
+- Low detail mode (0b) was not built: the pixel-ratio cap was enough.
+
+**Knowingly left open**
+- **Frame rate regression from issue 3a:** the lit-shot glows in `src/render/missions.ts`
+  (`drawLitShots`, one `kit.glow` plus stroked rings every frame) cost painting time: benching
+  Nova at 4×, 59.0 fps before wave 3, 46.0 with 3a alone. The known fix is to render the glows once
+  into sprites and stamp them, as 0b did for the glass sheen. Not planned: the user accepted the
+  performance (wave 4 notes). Issue 5a's bench is the baseline from now on: 4x 48.4 fps, input
+  delay 54.0 / 76.4 ms; 6x 31.6 fps, 80.8 / 108.3 ms; no tap lost; Nova at 6x is the slowest
+  (23.8 fps).
+- **Targets are a guess.** At Normal the bot needs 1.0 to 1.9 minutes of play per level while it
+  drains 1.3 to 2.2 balls a minute, so it would rarely finish a whole game; Gale is the slowest.
+  Adjust `targets` in `src/levels.ts` from the user's own play.
+- **Sound and music** have been heard only in the user's own play; no tune or effect was
+  checked by ear during development (`node scripts/render-tunes.mjs --wav <folder>` writes them
+  out).
+- **Autoplay bot limits:** it flips the near flipper when a ball arrives and launches with a
+  random pull; it never aims, never uses the magic shot, rarely reaches Confetti's door, and plays
+  each table with the door held shut. Its numbers are scoring rates, not how a person plays.
+- Smaller points: an owed multiball carried over a door could start while mission 1 of the new
+  table finishes, and then the MULTIBALL banner and that mission banner touch at the bottom of
+  the popup slot (not seen in play); a popup made just before a mode switch keeps its old colour
+  until it fades; no person has seen the dark mode on a phone; Crystal's crossing rails make its
+  top busy; Easy / Normal / Hard appears twice on the game-over card (tabs and picker).
 
 ## Deployment Plan
-_(write when all issues complete: step-by-step deployment instructions)_
+The live site is GitHub Pages at https://bonstrom.github.io/pin-ball, served from the `gh-pages`
+branch. `npm run deploy` runs `predeploy` (`npm test && npm run build`) and then `gh-pages -d dist`,
+which pushes `dist/` to that branch. Deploy only when the user says so.
+
+1. On `main` with a clean tree (`git status`), at the commit to deploy: `npm ci` if
+   `package-lock.json` changed.
+2. `npm test` (all pass), `npm run build` (no type errors), `npm run perf:check` (passes).
+3. Local preview for the user: `npx vite preview` and open http://localhost:4173/pin-ball/
+   (the build is served under `/pin-ball/`, as on the live site). Check light and dark mode, a
+   phone-size window, the start card, a game over with initials and a win (`?perf=1` gives
+   `window.__pinball` to set up states). Stop the preview afterwards.
+4. Push `main` (`git push`, SSH; there is no `gh` CLI).
+5. `npm run deploy`. It repeats the tests and the build, then pushes `dist/` to `gh-pages`.
+6. Confirm the live site serves the new build (GitHub Pages can take a minute or two):
+   `curl -s https://bonstrom.github.io/pin-ball/ | grep -o 'assets/[^"]*\.js'` must print the
+   same file name as `grep -o 'assets/[^"]*\.js' dist/index.html`. Then open the site on a phone
+   (hard refresh) and play a ball; `?perf=1` shows the overlay.
+7. Roll back by redeploying an earlier commit: `git worktree add ../pinball-rollback <commit>`,
+   then in that folder `npm ci && npm run deploy`, check step 6 against that folder's
+   `dist/index.html`, and remove the worktree (`git worktree remove ../pinball-rollback`). The
+   last deploy before this work's final one is `77c1f47` (waves 0 to 3, before dark mode).
