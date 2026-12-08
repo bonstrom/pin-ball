@@ -28,6 +28,7 @@ pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves. The site pat
 | ↓     | Hold to pull the plunger, release to launch                   |
 | Space | With a full magic meter: hold to pause and aim (← / →), release to fire |
 | P     | Pause / resume                                                |
+| M     | Mute / unmute all sound (music and effects)                   |
 | Enter | New game after game over or a win                             |
 
 On a touch screen: round buttons outside each flipper work the flippers (the whole lower

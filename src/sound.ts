@@ -68,15 +68,23 @@ export const SOUNDS: Readonly<Record<GameEvent, Note[]>> = new Proxy(DEFINED as 
 });
 
 /** Overall loudness of one note at full volume. */
-const VOLUME = 0.07;
+export const VOLUME = 0.07;
 
 let audio: AudioContext | null = null;
+/** Every sound, effects and music, goes through this gain; mute sets it to 0. */
+let master: GainNode | null = null;
+let muted = false;
 
 /** Browsers only allow audio after a user gesture, so call this from a keypress. */
 export function unlockAudio(): void {
   // 'interactive' asks for the shortest output buffer: on Android the default can put the
   // flipper click 100 ms or more after the touch.
-  audio ??= new AudioContext({ latencyHint: 'interactive' });
+  if (!audio) {
+    audio = new AudioContext({ latencyHint: 'interactive' });
+    master = audio.createGain();
+    master.gain.value = muted ? 0 : 1;
+    master.connect(audio.destination);
+  }
   if (audio.state === 'suspended') void audio.resume();
 }
 
@@ -86,8 +94,28 @@ export function audioLatencyMs(): number | null {
   return ((audio.baseLatency ?? 0) + (audio.outputLatency ?? 0)) * 1000;
 }
 
+/** The one audio context (null until the first gesture), shared with the music in `src/music.ts`. */
+export function getAudio(): AudioContext | null {
+  return audio;
+}
+
+/** Where all sound must be connected: the master gain (null until the first gesture). */
+export function getOutput(): AudioNode | null {
+  return master;
+}
+
+/** Mutes or unmutes everything (effects and music). Remembered here until the audio starts. */
+export function setMasterMuted(value: boolean): void {
+  muted = value;
+  if (master) master.gain.value = value ? 0 : 1;
+}
+
+export function isMasterMuted(): boolean {
+  return muted;
+}
+
 export function play(event: GameEvent): void {
-  if (!audio || audio.state !== 'running') return;
+  if (!audio || !master || muted || audio.state !== 'running') return;
   const now = audio.currentTime;
   for (const [from, to, at, duration, type, volume] of SOUNDS[event]) {
     const start = now + at;
@@ -100,7 +128,7 @@ export function play(event: GameEvent): void {
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.exponentialRampToValueAtTime(VOLUME * volume, start + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain).connect(audio.destination);
+    osc.connect(gain).connect(master);
     osc.start(start);
     osc.stop(start + duration + 0.02);
   }

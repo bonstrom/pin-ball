@@ -6,6 +6,8 @@
 export const KEYS = {
   /** The best score, as a number string. */
   highScore: 'pinball.highScore',
+  /** '1' when all sound is muted. */
+  muted: 'pinball.muted',
 } as const;
 
 /** The stored string, or null when missing or storage is unavailable. */

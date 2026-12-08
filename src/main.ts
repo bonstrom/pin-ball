@@ -3,11 +3,12 @@ import { readControls } from './controls';
 import { applyDevSettings } from './dev';
 import { togglePause } from './game-state';
 import { Input } from './input';
+import { isMuted, setAway, setMuted, setPaused, setTempoScale, setTrack } from './music';
 import { PerfRecorder, perfRequested } from './perf';
 import { startPerfOverlay } from './perf-overlay';
 import { createRenderer, startLoop } from './render';
 import { audioLatencyMs, play, unlockAudio } from './sound';
-import { loadHighScore, saveHighScore } from './storage';
+import { KEYS, load, loadHighScore, save, saveHighScore } from './storage';
 import { TouchInput } from './touch';
 import { World } from './world';
 
@@ -16,6 +17,14 @@ const world = new World(loadHighScore());
 // Dev only, for testing and screenshots: the URL settings in src/dev.ts.
 if (import.meta.env.DEV) applyDevSettings(world, location.search);
 let savedHighScore = world.game.highScore;
+setMuted(load(KEYS.muted) === '1');
+
+// The music plays only while the tab is visible and the window has focus.
+const updateAway = () => setAway(document.hidden || !document.hasFocus());
+document.addEventListener('visibilitychange', updateAway);
+window.addEventListener('blur', updateAway);
+window.addEventListener('focus', updateAway);
+updateAway();
 
 /** Aiming was started by tapping the sparkle spawn; it stays on until the next tap fires. */
 let touchAiming = false;
@@ -68,9 +77,17 @@ startLoop(
     const over = world.game.status === 'gameOver' || world.game.status === 'won';
     // On touch: the HUD pauses and any tap resumes. A new game takes a tap on the card, not a
     // flipper button, so a last mash of the flippers doesn't skip the game-over screen.
-    if (input.takePress('KeyP') || taps.includes('pause') || (world.game.status === 'paused' && taps.length > 0)) {
+    if (input.takePress('KeyM') || taps.includes('mute')) {
+      setMuted(!isMuted());
+      save(KEYS.muted, isMuted() ? '1' : '0');
+    }
+    if (input.takePress('KeyP') || taps.includes('pause') || (world.game.status === 'paused' && taps.some((zone) => zone !== 'mute'))) {
       togglePause(world.game);
     }
+    // Music: the tune of the level; silent when the game ends (a win has its jingle); calm when paused.
+    setTrack(over ? -1 : world.game.level);
+    setPaused(world.game.status === 'paused');
+    setTempoScale(world.multiballActive ? 1.15 : 1);
     const enter = input.takePress('Enter') || (over && taps.includes('none'));
     const spacePressed = input.takePress('Space');
     // While paused everything but P is ignored.

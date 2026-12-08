@@ -51,6 +51,22 @@ describe('touch zones', () => {
     expect(zoneAt(300, -30)).toBe('pause');
     expect(zoneAt(TABLE.centerX, 400)).toBe('none');
   });
+
+  it('mutes from the icon in the top right of the HUD, before the pause zone', () => {
+    // The `mute` slot of the HUD (x 564..586, y 2..22) is table y -68..-48.
+    for (const [x, y] of [[564, -68], [575, -58], [586, -48], [596, -60]]) expect(zoneAt(x, y), `${x},${y}`).toBe('mute');
+    expect(ZONES.findIndex((z) => z.zone === 'mute')).toBeLessThan(ZONES.findIndex((z) => z.zone === 'pause'));
+    // The rest of the HUD still pauses, including the left of the slot and the lower half of the bar.
+    expect(zoneAt(535, -58)).toBe('pause');
+    expect(zoneAt(575, -20)).toBe('pause');
+    expect(zoneAt(300, -58)).toBe('pause');
+  });
+
+  it('a tap on the mute icon is reported as a mute tap, also from a mouse', () => {
+    const { touch, down } = touchScreen();
+    down(575, -58)();
+    expect(touch.takeTaps()).toEqual(['mute']);
+  });
 });
 
 describe('touch latch', () => {
@@ -97,10 +113,12 @@ describe('zone list', () => {
   }
 
   it('gives the same zone as before for a grid of points', () => {
+    // Issue 1f added the `mute` zone in the top right of the HUD (tested above); without it nothing changed.
+    const withoutMute = ZONES.filter((z) => z.zone !== 'mute');
     let points = 0;
     for (let x = -20; x <= TABLE.width + 20; x += 5) {
       for (let y = -TABLE.hudHeight; y <= TABLE.height + 120; y += 5) {
-        expect(zoneAt(x, y), `${x},${y}`).toBe(oldZoneAt(x, y));
+        expect(zoneAt(x, y, withoutMute), `${x},${y}`).toBe(oldZoneAt(x, y));
         points++;
       }
     }
