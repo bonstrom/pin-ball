@@ -221,10 +221,20 @@ describe('difficulty picker and high-score tab zones (issue 2b)', () => {
     touch.card = 'shown';
     touch.entryZones = false;
     target.dispatchEvent(Object.assign(new Event('pointerdown', { cancelable: true }), { clientX: buttonX(1), clientY: C.shown.tabY, pointerId: 99, pointerType: 'mouse' }));
+    // A mouse click on the card itself counts while the card is up ("click to play again")...
     target.dispatchEvent(Object.assign(new Event('pointerdown', { cancelable: true }), { clientX: 300, clientY: 400, pointerId: 98, pointerType: 'mouse' }));
-    expect(touch.takeTaps()).toEqual(['tabNormal']);
+    expect(touch.takeTaps()).toEqual(['tabNormal', 'none']);
+    // ...and so do the initials arrows and OK.
+    touch.card = 'entering';
+    touch.entryZones = true;
+    target.dispatchEvent(Object.assign(new Event('pointerdown', { cancelable: true }), { clientX: ENTRY_LAYOUT.ok.x, clientY: ENTRY_LAYOUT.ok.y, pointerId: 97, pointerType: 'mouse' }));
+    expect(touch.takeTaps()).toEqual(['initialsOk']);
     touch.card = null;
+    touch.entryZones = false;
     down(buttonX(1), C.shown.pickY)();
     expect(touch.takeTaps()).toEqual(['none']);
+    // With no card up, a mouse click on the table is still ignored.
+    target.dispatchEvent(Object.assign(new Event('pointerdown', { cancelable: true }), { clientX: 300, clientY: 400, pointerId: 96, pointerType: 'mouse' }));
+    expect(touch.takeTaps()).toEqual([]);
   });
 });

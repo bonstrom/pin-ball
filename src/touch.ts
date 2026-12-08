@@ -118,8 +118,11 @@ export class TouchInput implements TouchView {
       (e) => {
         const { x, y } = toTable(e.clientX, e.clientY);
         const zone = this.card ? zoneAt(x, y, WITH_CARD[this.card]) : this.entryZones ? zoneAt(x, y, WITH_ENTRY) : zoneAt(x, y);
-        // Desktop keeps the keyboard; a mouse can only click the magic shot, the mute icon and the cards' buttons.
-        if (e.pointerType === 'mouse' && zone !== 'shot' && zone !== 'mute' && !isCardZone(zone)) return;
+        // Desktop keeps the keyboard for play; a mouse can click the magic shot and the mute icon,
+        // and, while a card is up, everything on it: its buttons, the initials arrows and OK, and
+        // the card itself ("click to start", "click to play again").
+        const onCard = this.card !== null && (isCardZone(zone) || zone.startsWith('initials') || zone === 'none');
+        if (e.pointerType === 'mouse' && zone !== 'shot' && zone !== 'mute' && !onCard) return;
         if (e.pointerType !== 'mouse') this.enabled = true;
         e.preventDefault();
         onFirstTouch();
