@@ -11,6 +11,7 @@
  *   npm run perf                       # rates 4 and 6, levels 1-6, 20 s each
  *   npm run perf -- --json out.json    # also write the results to out.json
  *   options: --rates 4,6  --levels 1-6  --seconds 20  --no-build  --no-box-shadow
+ *            --dark (plays in dark mode: the saved choice is set before the page loads; light otherwise)
  *
  * Uses the Chromium that Playwright keeps in ~/.cache/ms-playwright (no download); set
  * PERF_CHROMIUM to use another binary.
@@ -242,6 +243,11 @@ async function main() {
       isMobile: true,
       hasTouch: true,
     });
+    // The colour mode (issue 4a): saved as the player's choice before any page loads, so the
+    // device setting of the headless browser does not matter.
+    const mode = flag('dark') ? 'dark' : 'light';
+    await context.addInitScript((m) => localStorage.setItem('pinball.colorMode', m), mode);
+    process.stderr.write(`colour mode: ${mode}\n`);
     const results = [];
     for (const rate of rates) {
       for (const level of levels) {

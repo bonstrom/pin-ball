@@ -15,7 +15,9 @@ import { mix, rgba } from '../theme';
 import { drawButtonRow } from './difficulty';
 import type { Drawing, DrawFrame } from './hooks';
 
+/** The celebration pink (new high score, the new row): the same in both modes. */
 const PINK = '#e0408f'; // mode-independent
+/** Text on the accent-filled OK button. */
 const WHITE = '#ffffff'; // mode-independent
 
 /** The card's width; its heights and the rows' places are in `CARD_LAYOUT` (shared with the touch zones). */
@@ -34,7 +36,7 @@ function drawCard(c: CanvasRenderingContext2D, f: DrawFrame): void {
   const { top, h: height } = L;
 
   kit.glow(c, theme.accent, 24, 0.6);
-  c.fillStyle = WHITE;
+  c.fillStyle = theme.card;
   c.beginPath();
   c.roundRect(CARD.x, top, CARD.w, height, 22);
   c.fill();
@@ -79,7 +81,7 @@ function drawCard(c: CanvasRenderingContext2D, f: DrawFrame): void {
     : touching
       ? 'Tap here to play again'
       : 'Enter plays again  ·  Tab shows the other tables';
-  const blink = mix(theme.text, WHITE, 0.25 + 0.25 * Math.sin(now / 300));
+  const blink = mix(theme.text, theme.card, 0.25 + 0.25 * Math.sin(now / 300));
   text(prompt, cx, top + height - 28, 15, entering ? dim : blink, '700');
 }
 

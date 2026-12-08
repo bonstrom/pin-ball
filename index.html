@@ -3,11 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#e9ddff" />
     <title>Pony Pinball</title>
+    <script>
+      // Light or dark before the first paint, so a night page never flashes white: the saved
+      // choice (src/storage.ts, pinball.colorMode), else the device setting. src/main.ts keeps it up.
+      (function () {
+        var mode = null;
+        try { mode = localStorage.getItem('pinball.colorMode'); } catch (e) {}
+        if (mode !== 'light' && mode !== 'dark') mode = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        var root = document.documentElement;
+        if (mode === 'dark') root.classList.add('dark');
+        root.style.colorScheme = mode;
+        if (mode === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1a1230');
+      })();
+    </script>
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; background: radial-gradient(ellipse at 50% 40%, #fff0f8 0%, #e9ddff 55%, #cfe6ff 100%); }
       body { display: flex; align-items: center; justify-content: center; }
       canvas { display: block; border-radius: 16px; box-shadow: 0 0 0 3px #ffffff, 0 0 30px rgba(237, 74, 155, 0.25), 0 16px 40px rgba(80, 50, 120, 0.3); }
+      /* The night look (issue 4a): a deep sky around the table. */
+      html.dark, html.dark body { background: radial-gradient(ellipse at 50% 40%, #2a1838 0%, #1a1230 55%, #0d0b1a 100%); }
+      html.dark canvas { box-shadow: 0 0 0 3px #3a2a52, 0 0 30px rgba(237, 74, 155, 0.18), 0 16px 40px rgba(0, 0, 0, 0.6); }
     </style>
   </head>
   <body>

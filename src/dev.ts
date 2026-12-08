@@ -9,9 +9,11 @@
  *   &multiball=1 starts a multiball right after the first launch;
  *   &bonus=N shows the ball bonus count-up for N points;
  *   &difficulty=easy|normal|hard plays on that difficulty (issue 2b);
- *   &special=now sets the table's pony special off at once (issue 3b).
+ *   &special=now sets the table's pony special off at once (issue 3b);
+ *   &mode=light|dark shows that colour mode without saving it (issue 4a).
  * Any setting in the URL skips the start card (src/main.ts).
  */
+import { parseColorMode, type ColorMode } from './color-mode';
 import { parseDifficulty } from './difficulty';
 import type { Entry } from './high-scores';
 import { togglePause, win } from './game-state';
@@ -25,6 +27,9 @@ import { triggerSpecial } from './specials/index';
 import type { World } from './world';
 
 export type DevSetting = (world: World, value: string) => void;
+
+/** `?mode=`: the colour mode to show without saving it; read by `src/main.ts` (issue 4a). */
+export const devColorMode: { forced: ColorMode | null } = { forced: null };
 
 /** `?demo=initials` / `?demo=scores`: the game-over card with the initials entry, or with a full sample table. */
 function showScoreCard(world: World, score: number, sample: boolean): void {
@@ -96,6 +101,9 @@ export const DEV_SETTINGS: Record<string, DevSetting> = {
   },
   special: (world, value) => {
     if (value === 'now') triggerSpecial(world);
+  },
+  mode: (_world, value) => {
+    devColorMode.forced = parseColorMode(value);
   },
 };
 

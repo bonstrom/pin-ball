@@ -7,7 +7,7 @@ export function startPerfOverlay(perf: PerfRecorder, canvas: HTMLCanvasElement, 
   const box = document.createElement('pre');
   box.style.cssText =
     'position:fixed;left:4px;top:4px;margin:0;padding:4px 6px;z-index:10;pointer-events:none;' +
-    'font:11px/1.3 ui-monospace,Menlo,Consolas,monospace;color:#fff;background:rgba(40,20,60,0.72);border-radius:4px';
+    'font:11px/1.3 ui-monospace,Menlo,Consolas,monospace;color:#fff;background:rgba(40,20,60,0.72);border-radius:4px'; // mode-independent: a dev overlay
   document.body.appendChild(box);
   const refresh = () => {
     const s = perf.snapshot();

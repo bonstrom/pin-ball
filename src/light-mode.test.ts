@@ -3,7 +3,7 @@
  * every property set of a few frames (backdrop, glass, sprites and the frame itself) is recorded on
  * a stub canvas, with a fixed clock and seeded random numbers, and its hash compared with a
  * snapshot taken on the commit before issue 4a (`77ccd11`). A change of the light look shows up
- * here as a changed hash.
+ * here as a changed hash. The sun / moon icon, new in issue 4a, is left out of the frames.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { togglePause, win } from './game-state';
@@ -95,11 +95,15 @@ const touch: TouchView = { enabled: true, isDown: () => false };
 /** The hash of everything drawn by a fresh renderer over `frames` frames of `setup`'s world. */
 async function hashOf(setup: (world: World) => void, frames = 3): Promise<string> {
   const { createRenderer } = await import('./render');
+  const { DRAW_HOOKS } = await import('./render/index');
+  const { colorModeDrawing } = await import('./render/color-mode');
   seed = 1;
   clock = 100000;
   canvases = 0;
   log = [];
-  const draw = createRenderer(recordingCanvas() as unknown as HTMLCanvasElement);
+  // Everything but the sun / moon icon, the one thing issue 4a adds to the light look.
+  const hooks = { ...DRAW_HOOKS, hud: DRAW_HOOKS.hud.filter((hook) => hook !== colorModeDrawing.hud) };
+  const draw = createRenderer(recordingCanvas() as unknown as HTMLCanvasElement, hooks);
   const world = new World(50000);
   setup(world);
   for (let i = 0; i < frames; i++) {

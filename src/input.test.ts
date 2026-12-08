@@ -101,6 +101,17 @@ describe('text entry', () => {
     expect(input.takeTyped()).toEqual(['M']);
   });
 
+  it('L (light / dark) is a shortcut, and does nothing while initials are typed', () => {
+    const { input, key } = keyboard();
+    expect(SHORTCUT_KEYS).toContain('KeyL');
+    key('keydown', 'KeyL');
+    expect(input.takePress('KeyL')).toBe(true);
+    input.textEntry = true;
+    key('keydown', 'KeyL');
+    expect(input.takePress('KeyL')).toBe(false);
+    expect(input.takeTyped()).toEqual(['L']);
+  });
+
   it('a new shortcut key is one entry in the list', () => {
     const { input, key } = keyboard();
     SHORTCUT_KEYS.push('KeyM');

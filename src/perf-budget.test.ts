@@ -83,8 +83,8 @@ beforeAll(() => {
 
 const touch: TouchView = { enabled: true, isDown: () => false };
 
-/** Canvas calls of one steady frame on `level` (0-based). */
-async function frameCount(level: number): Promise<Count> {
+/** Canvas calls of one steady frame on `level` (0-based), in light or dark `mode` (issue 4a). */
+async function frameCount(level: number, mode: 'light' | 'dark' = 'light'): Promise<Count> {
   const { createRenderer } = await import('./render');
   const draw = createRenderer(stubCanvas() as unknown as HTMLCanvasElement);
   const world = new World();
@@ -92,11 +92,11 @@ async function frameCount(level: number): Promise<Count> {
   // The first frame also draws the cached backdrop; measure a later one.
   for (let i = 0; i < 3; i++) {
     world.step(NO_CONTROLS);
-    draw(world, touch);
+    draw(world, touch, mode);
   }
   world.step(NO_CONTROLS);
   Object.assign(count, { calls: 0, gradients: 0, shadowBlurs: 0 });
-  draw(world, touch);
+  draw(world, touch, mode);
   return { ...count };
 }
 
@@ -114,6 +114,18 @@ describe.skipIf(!ON)('performance budget', () => {
     }
     console.log(`Canvas calls per frame:\n${rows.join('\n')}`);
     expect(over).toEqual([]);
+  });
+
+  it('draws the dark mode with no more calls, gradients or blurs than the light one (issue 4a)', async () => {
+    // Dark mode only changes colours: the night look is baked into the cached backdrop, so a
+    // frame costs the same. (The moon icon takes a few calls less than the sun.)
+    for (let level = 0; level < LEVELS.length; level++) {
+      const light = await frameCount(level, 'light');
+      const dark = await frameCount(level, 'dark');
+      expect(dark.calls, `L${level + 1} calls`).toBeLessThanOrEqual(light.calls);
+      expect(dark.gradients, `L${level + 1} gradients`).toBe(light.gradients);
+      expect(dark.shadowBlurs, `L${level + 1} blurs`).toBe(light.shadowBlurs);
+    }
   });
 
   it('steps the physics of the busiest level in under 2 ms on average', () => {

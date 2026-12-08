@@ -12,7 +12,8 @@ import type { CardLine, Kit } from './hooks';
 
 export const TAU = Math.PI * 2;
 export const FONT = `"Trebuchet MS", "Nunito", "Segoe UI Rounded", "Comic Sans MS", system-ui, sans-serif`;
-export const WHITE = '#ffffff';
+/** The gloss of the pastel parts (walls, bumpers, the ball, sparks): the same in both modes. */
+export const WHITE = '#ffffff'; // mode-independent
 
 export interface Particle {
   x: number;
@@ -95,7 +96,7 @@ export function createKit(getScale: () => number, getTheme: () => Theme, effects
     else c.stroke();
   };
 
-  /** Text with an optional soft white outline, so it reads on any pastel. */
+  /** Text with an optional soft outline (`theme.textHalo`: white by day), so it reads on the table. */
   const text: Kit['text'] = (c, value, x, y, size, align = 'center', weight = '700', outline = 0) => {
     c.font = `${weight} ${size}px ${FONT}`;
     c.textAlign = align;
@@ -104,7 +105,7 @@ export function createKit(getScale: () => number, getTheme: () => Theme, effects
       const fill = c.fillStyle;
       c.lineJoin = 'round';
       c.lineWidth = outline;
-      c.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      c.strokeStyle = rgba(getTheme().textHalo, 0.9);
       c.strokeText(value, x, y);
       c.fillStyle = fill;
     }
@@ -141,14 +142,14 @@ export function createKit(getScale: () => number, getTheme: () => Theme, effects
     c.lineWidth = width * 0.3;
     c.stroke();
     path(-o, -o);
-    c.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    c.strokeStyle = 'rgba(255, 255, 255, 0.75)'; // mode-independent: the wall's own gloss
     c.lineWidth = Math.max(1.2, width * 0.26);
     c.stroke();
   };
 
   const bar: Kit['bar'] = (c, x, y, w, h, k, colors, pulse = 0) => {
     const theme = getTheme();
-    c.fillStyle = rgba(theme.outline, 0.14);
+    c.fillStyle = rgba(theme.groove, 0.14);
     c.beginPath();
     c.roundRect(x, y, w, h, h / 2);
     c.fill();
@@ -164,7 +165,7 @@ export function createKit(getScale: () => number, getTheme: () => Theme, effects
       c.fillStyle = rgba(WHITE, 0.5);
       c.fillRect(x + h / 2, y + 1.5, Math.max(0, w * Math.min(1, k) - h), 1.5);
     }
-    c.strokeStyle = rgba(theme.outline, 0.35);
+    c.strokeStyle = rgba(theme.groove, 0.35);
     c.lineWidth = 1;
     c.beginPath();
     c.roundRect(x, y, w, h, h / 2);
@@ -183,7 +184,7 @@ export function createKit(getScale: () => number, getTheme: () => Theme, effects
     const cx = TABLE.centerX - cw / 2;
     const cy = 430 - ch / 2;
     glow(c, theme.accent, 24, 0.6);
-    c.fillStyle = rgba(WHITE, 0.95);
+    c.fillStyle = rgba(theme.card, 0.95);
     c.beginPath();
     c.roundRect(cx, cy, cw, ch, 22);
     c.fill();
@@ -265,9 +266,10 @@ export function createKit(getScale: () => number, getTheme: () => Theme, effects
     dropShadow(c, lift, 0.35);
     const g = c.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r);
     g.addColorStop(0, WHITE);
-    g.addColorStop(0.5, '#f3eefc');
-    g.addColorStop(0.85, '#c9c2de');
-    g.addColorStop(1, '#a39cbd');
+    // mode-independent: the pearly ball looks the same in both modes.
+    g.addColorStop(0.5, '#f3eefc'); // mode-independent
+    g.addColorStop(0.85, '#c9c2de'); // mode-independent
+    g.addColorStop(1, '#a39cbd'); // mode-independent
     c.fillStyle = g;
     circle(c, x, y, r);
     noGlow(c);

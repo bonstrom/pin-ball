@@ -29,13 +29,18 @@ pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves. The site pat
 | Space | With a full magic meter: hold to pause and aim (← / →), release to fire |
 | P     | Pause / resume                                                |
 | M     | Mute / unmute all sound (music and effects)                   |
+| L     | Light / dark mode (also the sun / moon icon in the top bar)   |
 | Enter | New game after game over or a win                             |
 
 On a touch screen: round buttons outside each flipper work the flippers (the whole lower
 left/right of the screen counts). Hold the plunger lane and release to launch. When the magic
 meter is full the sparkle spawn between the flippers pulses: tap it to aim, turn with the
 flipper buttons, and tap it again to fire. Tap the top bar to pause, and tap to resume or to
-start a new game.
+start a new game. The note and the sun / moon icons at the top right mute the sound and switch
+between light and dark mode (a mouse can click them too).
+
+The game starts in the light or dark mode of the device and follows it when the device setting
+changes, until you pick one with `L` or the icon; that choice is remembered in this browser.
 
 ## Levels
 
@@ -86,7 +91,7 @@ Each pony has her own table layout, colours and symbol.
 - Point values, speeds and forces: `src/config.ts`. Sounds: `src/sound.ts`.
 - On the dev server only, URL settings help with testing: `?level=N` starts on level N (1–6);
   `&door=open` opens the door; `&magic=full` fills the magic meter; `&score=N` sets the score; `&demo=won|win|over|transition|paused`
-  shows that screen. `score` and `demo` skip the game rules, so use them only to look at
+  shows that screen; `&mode=light|dark` shows that colour mode without saving it. `score` and `demo` skip the game rules, so use them only to look at
   screens.
 - `AUTOPLAY=1 MINUTES=6 npx vitest run src/autoplay.test.ts --silent=false` runs a simple bot on
   every table and prints points per minute, minutes to reach each target, and time to get
@@ -101,7 +106,7 @@ Each pony has her own table layout, colours and symbol.
   latency. Averages, 95th percentile and worst over the last 300 frames.
 - `npm run perf` builds the game and plays every level for 20 s in headless Chromium with a
   phone viewport under 4× and 6× CPU throttling, with scripted held and 30 ms flipper taps, and
-  prints a table (`-- --json out.json` also writes it to a file). It draws in software, so use it
-  to compare before and after a change, with nothing else running.
+  prints a table (`-- --json out.json` also writes it to a file; `-- --dark` plays in dark mode).
+  It draws in software, so use it to compare before and after a change, with nothing else running.
 - `npm run perf:check` checks the canvas calls per frame against a recorded budget and the
   physics step time. Neither it nor the bench is part of `npm test`.
