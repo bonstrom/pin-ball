@@ -181,7 +181,7 @@ satisfies it.
 | 3a | Missions | Complete (merged) |
 | 3b | Pony specials | Complete (merged) |
 | 3c | Win bonus | Complete (merged) |
-| 4a | Light and dark mode | Not started |
+| 4a | Light and dark mode | Complete (merged) |
 | 5a | Tuning, docs, deploy | Not started |
 
 ### Notes from the wave 1 merge (2026-12-08)
@@ -247,6 +247,21 @@ Open points handed on:
 - Buttercup's butterflies raise its scoring by 64 % (about 10 catches a minute).
 - The "BALL SAVER" label stays lit during a multiball.
 - No sound or music has been heard by a person; nobody has played by hand.
+
+### Notes from the wave 4 merge (2026-12-08)
+Issue 4a merged: 654 tests pass, build and `npm run perf:check` (3 tests) pass. Light mode is
+unchanged apart from the sun/moon icon (draw-call hashes and 19 pixel-compared screenshot
+pairs). Bench at 4x by the 4a agent, alone: light 46.6 and 50.9 fps (two runs), dark 51.3 fps;
+no measurable cost of dark mode.
+
+**Decisions by the user on 2026-12-08:**
+- The frame rate regression from issue 3a is left as it is: the user played the deployed game
+  on their own phone and found the performance fine. Today's bench numbers are the baseline
+  from here on. No fix is planned.
+- Waves 0 to 3 were deployed to the live site on the user's request (`77c1f47`, before dark
+  mode). Further deploys need the user's say-so.
+- A mouse can now click everything on a card (initials arrows, OK, start, play again); with
+  no card up a mouse click on the table is still ignored (`77c1f47`).
 
 ## Final Recap
 _(write when all issues complete: summary of the entire piece of work)_
