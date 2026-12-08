@@ -7,8 +7,11 @@
  *   &magic=full fills the magic meter;  &demo=won|over|transition|paused|initials|scores shows that screen;
  *   &ramp=1 serves the ball at the first ramp's mouth, fast enough to go up (issue 1a);
  *   &multiball=1 starts a multiball right after the first launch;
- *   &bonus=N shows the ball bonus count-up for N points.
+ *   &bonus=N shows the ball bonus count-up for N points;
+ *   &difficulty=easy|normal|hard plays on that difficulty (issue 2b).
+ * Any setting in the URL skips the start card (src/main.ts).
  */
+import { parseDifficulty } from './difficulty';
 import type { Entry } from './high-scores';
 import { togglePause, win } from './game-state';
 import { serveAtRamp } from './ramps';
@@ -64,13 +67,24 @@ export const DEV_SETTINGS: Record<string, DevSetting> = {
     const points = Number(value);
     if (points > 0) showBonusDemo(world, points);
   },
+  difficulty: (world, value) => {
+    const difficulty = parseDifficulty(value);
+    board.choice = board.difficulty = board.tab = difficulty;
+    world.game.difficulty = difficulty;
+    world.game.highScore = world.game.bestBefore = Math.max(world.game.score, board.bestFor(difficulty));
+  },
 };
 
-/** Applies every setting present in the query string `search` (e.g. `location.search`), in table order. */
-export function applyDevSettings(world: World, search: string, settings: Record<string, DevSetting> = DEV_SETTINGS): void {
+/** Applies every setting present in the query string `search` (e.g. `location.search`), in table order. Returns whether any was. */
+export function applyDevSettings(world: World, search: string, settings: Record<string, DevSetting> = DEV_SETTINGS): boolean {
   const params = new URLSearchParams(search);
+  let any = false;
   for (const [param, apply] of Object.entries(settings)) {
     const value = params.get(param);
-    if (value !== null) apply(world, value);
+    if (value !== null) {
+      apply(world, value);
+      any = true;
+    }
   }
+  return any;
 }

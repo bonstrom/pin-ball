@@ -1,4 +1,8 @@
-/** The top-10 table: pure functions on one `Entry[]` passed in (issue 2b keeps one table per difficulty). */
+/**
+ * The top-10 tables: pure functions on one `Entry[]` passed in, and one table per difficulty
+ * (issue 2b) stored together as `{ easy: Entry[], normal: Entry[], hard: Entry[] }`.
+ */
+import { DIFFICULTY_IDS, type Difficulty } from './difficulty';
 
 export interface Entry {
   /** Up to three characters (A-Z and space); empty for a score carried over from the old single high score. */
@@ -44,19 +48,23 @@ function toEntry(value: unknown): Entry | null {
   };
 }
 
+/** A table from parsed JSON: anything but an array gives `[]`; bad entries are dropped. */
+function toTable(data: unknown): Entry[] {
+  if (!Array.isArray(data)) return [];
+  const table: Entry[] = [];
+  // Stored best first; inserting oldest-last keeps equal scores in stored order.
+  for (const item of [...data].reverse()) {
+    const entry = toEntry(item);
+    if (entry) insert(table, entry);
+  }
+  return table;
+}
+
 /** The table stored as JSON; missing, corrupt or odd data gives `[]` (bad entries are dropped). */
 export function parse(json: string | null | undefined): Entry[] {
   if (!json) return [];
   try {
-    const data: unknown = JSON.parse(json);
-    if (!Array.isArray(data)) return [];
-    const table: Entry[] = [];
-    // Stored best first; inserting oldest-last keeps equal scores in stored order.
-    for (const item of [...data].reverse()) {
-      const entry = toEntry(item);
-      if (entry) insert(table, entry);
-    }
-    return table;
+    return toTable(JSON.parse(json));
   } catch {
     return [];
   }
@@ -69,4 +77,43 @@ export function serialize(table: readonly Entry[]): string {
 /** What the table shows for an entry without initials. */
 export function shownInitials(entry: Pick<Entry, 'initials'>): string {
   return entry.initials.trim() === '' ? '---' : entry.initials.padEnd(3, ' ');
+}
+
+/** One top-10 table per difficulty. */
+export type ScoreTables = Record<Difficulty, Entry[]>;
+
+export const emptyTables = (): ScoreTables => ({ easy: [], normal: [], hard: [] });
+
+/**
+ * What `parseTables` found: `tables` (the three tables of issue 2b), `single` (issue 1e's one table,
+ * moved to Normal) or `none` (missing or corrupt: three empty tables).
+ */
+export type StoredFormat = 'tables' | 'single' | 'none';
+
+/**
+ * The tables stored as JSON. Accepts issue 1e's single array too and moves it to `normal`, with
+ * its migrated blank-initials entry, so nothing is lost.
+ */
+export function parseTables(json: string | null | undefined): { tables: ScoreTables; format: StoredFormat } {
+  const tables = emptyTables();
+  if (!json) return { tables, format: 'none' };
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return { tables, format: 'none' };
+  }
+  if (Array.isArray(data)) {
+    tables.normal = toTable(data);
+    return { tables, format: 'single' };
+  }
+  if (typeof data !== 'object' || data === null) return { tables, format: 'none' };
+  const stored = data as Record<string, unknown>;
+  if (!DIFFICULTY_IDS.some((d) => Array.isArray(stored[d]))) return { tables, format: 'none' };
+  for (const d of DIFFICULTY_IDS) tables[d] = toTable(stored[d]);
+  return { tables, format: 'tables' };
+}
+
+export function serializeTables(tables: ScoreTables): string {
+  return JSON.stringify({ easy: tables.easy, normal: tables.normal, hard: tables.hard });
 }

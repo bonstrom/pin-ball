@@ -1,7 +1,7 @@
 import { TABLE } from './config';
 import { readControls } from './controls';
 import { applyDevSettings } from './dev';
-import { togglePause } from './game-state';
+import { setDifficulty, togglePause } from './game-state';
 import { Input } from './input';
 import { isMuted, setAway, setMuted, setPaused, setTempoScale, setTrack } from './music';
 import { PerfRecorder, perfRequested } from './perf';
@@ -9,15 +9,17 @@ import { startPerfOverlay } from './perf-overlay';
 import { createRenderer, startLoop } from './render';
 import { audioLatencyMs, play, unlockAudio } from './sound';
 import { board } from './score-board';
-import { KEYS, load, save, saveHighScore } from './storage';
+import { KEYS, load, save } from './storage';
 import { TouchInput } from './touch';
 import { World } from './world';
 
 const world = new World(board.best);
+// The game waits behind the start card on the difficulty last picked (issue 2b).
+setDifficulty(world.game, board.choice, board.bestFor(board.choice));
+board.showTitle();
 
-// Dev only, for testing and screenshots: the URL settings in src/dev.ts.
-if (import.meta.env.DEV) applyDevSettings(world, location.search);
-let savedHighScore = world.game.highScore;
+// Dev only, for testing and screenshots: the URL settings in src/dev.ts. Any of them skips the start card.
+if (import.meta.env.DEV && applyDevSettings(world, location.search) && board.phase === 'title') board.phase = 'idle';
 setMuted(load(KEYS.muted) === '1');
 
 // The music plays only while the tab is visible and the window has focus.
@@ -62,7 +64,7 @@ if (perf.enabled) {
     if (!e.repeat) perf.press(e.timeStamp);
   });
   startPerfOverlay(perf, canvas, audioLatencyMs);
-  (window as unknown as { __pinball: unknown }).__pinball = { world, perf };
+  (window as unknown as { __pinball: unknown }).__pinball = { world, perf, board };
 }
 /** Flipper controls of the previous step, to tell which flipper a `paddle` event was for. */
 let flippersBefore = { left: false, right: false };
@@ -81,21 +83,31 @@ startLoop(
       setMuted(!isMuted());
       save(KEYS.muted, isMuted() ? '1' : '0');
     }
-    if (input.takePress('KeyP') || taps.includes('pause') || (world.game.status === 'paused' && taps.some((zone) => zone !== 'mute'))) {
+    // P is taken on the start card too, but does nothing there (the game has not started).
+    const onTitle = board.phase === 'title';
+    const pausePressed = input.takePress('KeyP');
+    if (!onTitle && (pausePressed || taps.includes('pause') || (world.game.status === 'paused' && taps.some((zone) => zone !== 'mute')))) {
       togglePause(world.game);
     }
-    // The high-score table: asks for initials first when the score makes it; true starts a new game.
+    // The start card and the high-score tables: initials first when the score makes it; true starts a new game.
     const enter = board.update(world.game, input, taps, performance.now());
     touch.entryZones = board.phase === 'entering';
-    // Music: the tune of the level; silent when the game ends (a win has its jingle); calm when paused.
+    touch.card = board.phase === 'title' ? 'title' : board.phase === 'entering' ? 'entering' : board.phase === 'idle' ? null : 'shown';
+    // Music: the tune of the level; silent on the start card and when the game ends (a win has its jingle); calm when paused.
     const over = world.game.status === 'gameOver' || world.game.status === 'won';
-    setTrack(over ? -1 : world.game.level);
+    setTrack(over || onTitle ? -1 : world.game.level);
     setPaused(world.game.status === 'paused');
     setTempoScale(world.multiballActive ? 1.15 : 1);
     const spacePressed = input.takePress('Space');
     // While paused everything but P is ignored.
     if (world.game.status === 'paused') return clearLatches();
-    if (enter) world.restart();
+    if (onTitle) {
+      // The start card: the game behind it does not step, so the plunger, flippers and magic shot
+      // do nothing; it follows the choice, so the HUD shows its tag and best score.
+      setDifficulty(world.game, board.choice, board.bestFor(board.choice));
+      return clearLatches();
+    }
+    if (enter) world.restart(board.choice, board.bestFor(board.choice));
     let shotPressed = false;
     if (taps.includes('shot')) {
       if (world.aim.active) touchAiming = false;
@@ -116,10 +128,6 @@ startLoop(
       }
     }
     flippersBefore = { left: controls.left, right: controls.right };
-    if (world.game.highScore > savedHighScore) {
-      savedHighScore = world.game.highScore;
-      saveHighScore(savedHighScore);
-    }
   },
   () => draw(world, touch),
   perf,

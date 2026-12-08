@@ -1,40 +1,38 @@
 /**
- * The game-over and win cards with the top-10 table, and the initials entry (cards hook). It draws
- * a larger card over the core's small one, so the core card is hidden behind it.
+ * The game-over and win cards with the top-10 tables (one tab per difficulty, issue 2b) and the
+ * initials entry (cards hook). It draws a larger card over the core's small one, so the core card
+ * is hidden behind it. The difficulty picker on it is drawn by `src/render/difficulty.ts`.
  */
+import { CARD_LAYOUT } from '../card-layout';
 import { TABLE } from '../config';
+import { infoOf } from '../difficulty';
 import { shownInitials, type Entry } from '../high-scores';
 import { ENTRY_LAYOUT } from '../initials';
 import { LEVELS } from '../levels';
 import { board } from '../score-board';
 import { drawSymbol } from '../symbols';
 import { mix, rgba } from '../theme';
+import { drawButtonRow } from './difficulty';
 import type { Drawing, DrawFrame } from './hooks';
 
 const PINK = '#e0408f'; // mode-independent
 const WHITE = '#ffffff'; // mode-independent
 
-/** Card and table geometry (table coordinates). The entry block sits between the score line and the table. */
-const CARD = { x: TABLE.centerX - 240, w: 480, y: 40, entryH: 790, tableH: 550 } as const;
-const ENTRY_BLOCK = 240;
-const ROWS = { headerY: 440, step: 29 } as const;
+/** The card's width; its heights and the rows' places are in `CARD_LAYOUT` (shared with the touch zones). */
+const CARD = { x: TABLE.centerX - 240, w: 480 } as const;
 
 function drawCard(c: CanvasRenderingContext2D, f: DrawFrame): void {
   const { world, kit, theme, now } = f;
   const { game } = world;
   const entering = board.phase === 'entering';
-  const { table, rank } = board.view();
+  const { table, rank, tab } = board.view();
   const won = game.status === 'won';
   const newBest = game.score > game.bestBefore;
+  // While entering: the entry block on top (at `ENTRY_LAYOUT`), then tabs and table. Afterwards a
+  // shorter card: tabs, table and the difficulty picker (drawn by src/render/difficulty.ts).
+  const L = entering ? CARD_LAYOUT.entering : CARD_LAYOUT.shown;
+  const { top, h: height } = L;
 
-  // Without the entry block the card is shorter; centre it where the core card sits.
-  const shift = entering ? 0 : 130;
-  c.save();
-  c.translate(0, shift - (entering ? 0 : ENTRY_BLOCK));
-
-  // The card: sized by whether the entry block is there (drawn at the entry layout's positions).
-  const top = CARD.y + (entering ? 0 : ENTRY_BLOCK);
-  const height = entering ? CARD.entryH : CARD.tableH;
   kit.glow(c, theme.accent, 24, 0.6);
   c.fillStyle = WHITE;
   c.beginPath();
@@ -62,27 +60,27 @@ function drawCard(c: CanvasRenderingContext2D, f: DrawFrame): void {
     drawSymbol(c, 'star', CARD.x + CARD.w - 44, titleY, 26, -Math.sin(now / 300) * 0.1);
   }
   const reached = LEVELS[game.level]?.pony ?? '';
-  text(`Score ${game.score.toLocaleString('en-US')}  ·  ${won ? 'all six levels' : `reached ${reached}`}`, cx, titleY + 36, 15, theme.text, '700');
-  if (newBest) text('★ New high score! ★', cx, titleY + 62, 15, PINK);
+  const played = infoOf(game.difficulty).label;
+  text(`Score ${game.score.toLocaleString('en-US')}  ·  ${won ? 'all six levels' : `reached ${reached}`}  ·  ${played}`, cx, titleY + 36, 15, theme.text, '700');
+  if (newBest) text(`★ New ${played} high score! ★`, cx, titleY + 62, 15, PINK);
 
   if (entering) drawEntry(c, f, top);
 
-  // The table.
-  const tableTop = entering ? ROWS.headerY : top + 150;
-  drawTable(c, f, table, rank, tableTop, tableTop + 28);
+  // The tabs, one table per difficulty, and the table of the tab shown.
+  drawButtonRow(c, f, L.tabY, CARD_LAYOUT.tab, tab, 15);
+  drawTable(c, f, table, rank, L.headerY, L.headerY + CARD_LAYOUT.rows.first);
 
   // The way on.
+  const touching = f.touch?.enabled;
   const prompt = entering
-    ? f.touch?.enabled
+    ? touching
       ? 'Tap the arrows, then OK'
       : 'Type or use ↑ ↓ ← →  ·  Enter saves'
-    : f.touch?.enabled
+    : touching
       ? 'Tap here to play again'
-      : 'Press Enter to play again';
+      : 'Enter plays again  ·  Tab shows the other tables';
   const blink = mix(theme.text, WHITE, 0.25 + 0.25 * Math.sin(now / 300));
-  const promptY = top + height - 28;
-  text(prompt, cx, promptY, 15, entering ? dim : blink, '700');
-  c.restore();
+  text(prompt, cx, top + height - 28, 15, entering ? dim : blink, '700');
 }
 
 /** The three big letters with an arrow above and below each, and the OK button. */
@@ -146,8 +144,13 @@ function drawTable(c: CanvasRenderingContext2D, f: DrawFrame, table: readonly En
   row(headerY, ['#', 'NAME', 'SCORE', 'PONY'], rgba(theme.text, 0.6), 12, '800');
   c.fillStyle = rgba(theme.text, 0.2);
   c.fillRect(x.rank - 30, headerY + 12, 420, 1.5);
+  if (table.length === 0) {
+    c.fillStyle = rgba(theme.text, 0.5);
+    kit.text(c, 'No scores yet', TABLE.centerX, firstY + 4.5 * CARD_LAYOUT.rows.step, 18, 'center', '800', 0);
+    return;
+  }
   for (let i = 0; i < 10; i++) {
-    const y = firstY + i * ROWS.step;
+    const y = firstY + i * CARD_LAYOUT.rows.step;
     const e = table[i];
     if (i === rank) {
       c.fillStyle = rgba(PINK, 0.12 + 0.08 * Math.sin(now / 250));

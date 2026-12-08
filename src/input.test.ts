@@ -115,4 +115,36 @@ describe('text entry', () => {
       SHORTCUT_KEYS.pop();
     }
   });
+
+  it('issue 2b: Q, E, 1, 2, 3, Tab and Shift+Tab are shortcuts; Q and E only type while initials are entered', () => {
+    const { input, target, key } = keyboard();
+    const tab = (shiftKey: boolean) => target.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code: 'Tab', repeat: false, shiftKey }));
+    for (const code of ['KeyQ', 'KeyE', 'Digit1', 'Digit2', 'Digit3']) {
+      key('keydown', code);
+      expect(input.takePress(code), code).toBe(true);
+    }
+    tab(false);
+    tab(true);
+    expect(input.takePress('Tab')).toBe(true);
+    expect(input.takePress('ShiftTab')).toBe(true);
+    input.textEntry = true;
+    key('keydown', 'KeyQ');
+    key('keydown', 'KeyE');
+    expect(input.takePress('KeyQ')).toBe(false);
+    expect(input.takePress('KeyE')).toBe(false);
+    expect(input.takeTyped()).toEqual(['Q', 'E']);
+    // A Tab or digit pressed while typing is dropped when the entry ends, so it never acts later.
+    tab(false);
+    key('keydown', 'Digit2');
+    input.textEntry = false;
+    expect(input.takePress('Tab')).toBe(false);
+    expect(input.takePress('Digit2')).toBe(false);
+  });
+
+  it('keeps Tab from moving the focus off the game', () => {
+    const { target } = keyboard();
+    const e = Object.assign(new Event('keydown', { cancelable: true }), { code: 'Tab', repeat: false });
+    target.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+  });
 });

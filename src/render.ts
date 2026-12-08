@@ -1,6 +1,7 @@
 import { isFull } from './charge';
 import { AIM, BULLET, FLIPPER, PERF, PHYSICS, PLUNGER, POINTS, TABLE, TOUCH } from './config';
 import type { Flipper } from './flippers';
+import { currentTarget } from './game-state';
 import { LEVELS } from './levels';
 import type { PerfRecorder } from './perf';
 import { drawSymbol, starPath, type SymbolKind } from './symbols';
@@ -633,7 +634,7 @@ export function createRenderer(
       ctx.setLineDash([]);
       ctx.restore();
       ctx.fillStyle = rgba(theme.text, 0.55);
-      text(`Reach ${level.target.toLocaleString('en-US')} to summon the star`, x, y + r + 14, 11, 'center', '700', 3);
+      text(`Reach ${currentTarget(world.game).toLocaleString('en-US')} to summon the star`, x, y + r + 14, 11, 'center', '700', 3);
       return;
     }
     if (world.game.status === 'won') return;
@@ -1120,7 +1121,8 @@ export function createRenderer(
     // Centre: progress to the door, then the magic (charge) meter.
     const x = 200;
     const w = 200;
-    const progress = game.levelScore / level.target;
+    const target = currentTarget(game);
+    const progress = game.levelScore / target;
     const goal = level.final ? 'STAR' : 'DOOR';
     ctx.fillStyle = rgba(theme.text, 0.75);
     if (game.doorOpen) {
@@ -1129,7 +1131,7 @@ export function createRenderer(
       ctx.globalAlpha = 1;
     } else {
       text(
-        `${goal} ${Math.min(game.levelScore, level.target).toLocaleString('en-US')} / ${level.target.toLocaleString('en-US')}`,
+        `${goal} ${Math.min(game.levelScore, target).toLocaleString('en-US')} / ${target.toLocaleString('en-US')}`,
         x + w / 2,
         12,
         11,

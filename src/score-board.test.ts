@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseDifficulty, type Difficulty } from './difficulty';
 import { createGameState } from './game-state';
 import type { Entry } from './high-scores';
 import { ENTRY_LAYOUT } from './initials';
@@ -167,5 +168,186 @@ describe('the score board', () => {
     board.update(over(100), input, NONE, ENTRY_LOCK_MS + 1);
     expect(board.phase).toBe('saved');
     expect(input.textEntry).toBe(false);
+  });
+});
+
+/** A store that keeps three tables and the difficulty, like the browser does (issue 2b). */
+function tablesStore(start: Partial<Record<Difficulty, Entry[]>> = {}) {
+  const data = { tables: { easy: [], normal: [], hard: [], ...structuredClone(start) } as Record<Difficulty, Entry[]>, initials: null as string | null, difficulty: null as Difficulty | null };
+  const store: ScoreStore = {
+    loadScores: (d) => structuredClone(data.tables[d]),
+    saveScores: (t, d) => void (data.tables[d] = structuredClone([...t])),
+    loadInitials: () => data.initials,
+    saveInitials: (i) => void (data.initials = i),
+    loadDifficulty: () => parseDifficulty(data.difficulty),
+    saveDifficulty: (d) => void (data.difficulty = d),
+  };
+  return { data, store };
+}
+
+const entry = (score: number): Entry => ({ initials: 'AAA', score, level: 0, won: false, date: '' });
+const fullTable = (lowest: number) => Array.from({ length: 10 }, (_, i) => entry(lowest + (9 - i) * 100));
+const overOn = (difficulty: Difficulty, score: number, status: 'gameOver' | 'won' = 'gameOver') => ({ ...createGameState(0, difficulty), score, status });
+
+describe('difficulty and one table per difficulty (issue 2b)', () => {
+  it('first load: Normal; pick Hard, play to game over, reload: Hard pre-selected, the entry on Hard only, the card opens on Hard', () => {
+    const { data, store } = tablesStore();
+    const k = keys();
+    let board = new ScoreBoard(store, () => 'd');
+    board.showTitle();
+    expect(board.choice).toBe('normal');
+    // The start card: → from Normal is Hard; Enter starts and remembers it.
+    k.press('ArrowRight');
+    expect(board.update(createGameState(), k.input, NONE, 0)).toBe(false);
+    expect(board.choice).toBe('hard');
+    k.press('Enter');
+    expect(board.update(createGameState(), k.input, NONE, 1)).toBe(true);
+    expect(board.phase).toBe('idle');
+    expect(data.difficulty).toBe('hard');
+    // The game (on Hard) ends; the initials are saved.
+    const game = overOn('hard', 4321);
+    board.update(game, k.input, NONE, 10);
+    expect(board.phase).toBe('entering');
+    expect(board.view().tab).toBe('hard');
+    k.press('Enter');
+    board.update(game, k.input, NONE, 10 + ENTRY_LOCK_MS);
+    expect(board.phase).toBe('saved');
+    expect(data.tables.hard.map((e) => e.score)).toEqual([4321]);
+    expect(data.tables.easy).toEqual([]);
+    expect(data.tables.normal).toEqual([]);
+    // Reload.
+    board = new ScoreBoard(store, () => 'd');
+    board.showTitle();
+    expect(board.choice).toBe('hard');
+    expect(board.bestFor('hard')).toBe(4321);
+    expect(board.bestFor('normal')).toBe(0);
+    k.press('Enter');
+    expect(board.update(createGameState(), k.input, NONE, 0)).toBe(true);
+    board.update(overOn('hard', 5), k.input, NONE, 1);
+    expect(board.view()).toMatchObject({ tab: 'hard', rank: 1 });
+    expect(board.view().table.map((e) => e.score)).toEqual([4321, 5]);
+  });
+
+  it('a score goes only into the table of its difficulty, and qualifies against that table only', () => {
+    const { data, store } = tablesStore({ easy: fullTable(1000), hard: fullTable(100000) });
+    const k = keys();
+    const board = new ScoreBoard(store, () => 'd');
+    // 5000 makes the Easy table (lowest 1000) ...
+    board.update(overOn('easy', 5000), k.input, NONE, 0);
+    expect(board.phase).toBe('entering');
+    k.press('Enter');
+    board.update(overOn('easy', 5000), k.input, NONE, ENTRY_LOCK_MS);
+    expect(data.tables.easy).toHaveLength(10);
+    expect(data.tables.easy.some((e) => e.score === 5000)).toBe(true);
+    expect(data.tables.hard.some((e) => e.score === 5000)).toBe(false);
+    expect(data.tables.normal).toEqual([]);
+    // ... but not the Hard one (lowest 100000).
+    k.press('Enter');
+    expect(board.update(overOn('easy', 5000), k.input, NONE, ENTRY_LOCK_MS + SAVED_LOCK_MS)).toBe(true);
+    board.update(overOn('hard', 5000), k.input, NONE, 5000);
+    expect(board.phase).toBe('shown');
+    expect(board.best).toBe(100900);
+  });
+
+  it('end card: tabs with Tab / Shift+Tab / Q / E and taps; the picker with ←/→, 1/2/3 and taps after the 600 ms guard', () => {
+    const { store } = tablesStore();
+    const k = keys();
+    const board = new ScoreBoard(store, () => 'd');
+    const game = overOn('normal', 0);
+    board.update(game, k.input, NONE, 0);
+    expect(board.phase).toBe('shown');
+    expect([board.tab, board.choice]).toEqual(['normal', 'normal']);
+    k.press('Tab');
+    board.update(game, k.input, NONE, 1);
+    expect(board.tab).toBe('hard');
+    k.press('KeyE');
+    board.update(game, k.input, NONE, 2);
+    expect(board.tab).toBe('easy');
+    k.press('ShiftTab');
+    board.update(game, k.input, NONE, 3);
+    expect(board.tab).toBe('hard');
+    k.press('KeyQ');
+    board.update(game, k.input, ['tabEasy'], 4);
+    expect(board.tab).toBe('easy');
+    // The picker ignores a last mash of the flipper keys and buttons...
+    k.press('ArrowLeft');
+    k.press('Digit3');
+    expect(board.update(game, k.input, ['pickHard'], 5)).toBe(false);
+    expect(board.choice).toBe('normal');
+    // ... then works.
+    k.press('ArrowLeft');
+    board.update(game, k.input, NONE, ENTRY_LOCK_MS);
+    expect(board.choice).toBe('easy');
+    k.press('Digit3');
+    board.update(game, k.input, NONE, ENTRY_LOCK_MS + 1);
+    expect(board.choice).toBe('hard');
+    expect(board.update(game, k.input, ['pickNormal'], ENTRY_LOCK_MS + 2)).toBe(false);
+    expect(board.choice).toBe('normal');
+    // A tap on the chosen button starts, on that difficulty.
+    expect(board.update(game, k.input, ['pickNormal'], ENTRY_LOCK_MS + 3)).toBe(true);
+    expect([board.difficulty, board.tab]).toEqual(['normal', 'normal']);
+  });
+
+  it('while initials are typed: Tab and 1/2/3 do nothing, Q and E type, a tapped tab neither saves nor cancels', () => {
+    const target = new EventTarget();
+    const input = new Input(target as unknown as Window, () => undefined, () => undefined);
+    const key = (code: string, shiftKey = false) => target.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, repeat: false, shiftKey }));
+    const { data, store } = tablesStore();
+    const board = new ScoreBoard(store, () => 'd');
+    const game = overOn('hard', 900);
+    board.update(game, input, NONE, 0);
+    expect(board.phase).toBe('entering');
+    for (const code of ['Tab', 'Digit1', 'Digit2', 'KeyQ', 'KeyE']) key(code);
+    key('Tab', true);
+    board.update(game, input, ['tabEasy'], ENTRY_LOCK_MS);
+    expect(board.phase).toBe('entering');
+    expect(board.initials.letters.join('')).toBe('QEA');
+    expect(board.choice).toBe('hard');
+    expect(board.tab).toBe('easy');
+    expect(board.view()).toMatchObject({ tab: 'easy', rank: -1 });
+    board.update(game, input, ['tabHard'], ENTRY_LOCK_MS + 1);
+    expect(board.view()).toMatchObject({ tab: 'hard', rank: 0 });
+    expect(data.tables.hard).toEqual([]);
+    // Saving from another tab goes back to the new entry's tab.
+    board.update(game, input, ['tabNormal'], ENTRY_LOCK_MS + 2);
+    key('Enter');
+    board.update(game, input, NONE, ENTRY_LOCK_MS + 3);
+    expect(board.phase).toBe('saved');
+    expect(data.tables.hard.map((e) => e.initials)).toEqual(['QEA']);
+    expect(board.view()).toMatchObject({ tab: 'hard', rank: 0 });
+  });
+
+  it('the start card: ←/→ wrap, 1/2/3 pick, a tap on another button picks it, a tap on the chosen one or on the card starts', () => {
+    const { data, store } = tablesStore();
+    const k = keys();
+    const board = new ScoreBoard(store, () => 'd');
+    board.showTitle();
+    const game = createGameState();
+    k.press('ArrowLeft');
+    board.update(game, k.input, NONE, 0);
+    expect(board.choice).toBe('easy');
+    k.press('ArrowLeft');
+    board.update(game, k.input, NONE, 0);
+    expect(board.choice).toBe('hard');
+    k.press('ArrowRight');
+    board.update(game, k.input, NONE, 0);
+    expect(board.choice).toBe('easy');
+    k.press('Digit1');
+    board.update(game, k.input, ['left', 'right', 'plunger', 'shot', 'pause', 'mute'], 1);
+    expect(board.phase).toBe('title');
+    expect(board.choice).toBe('easy');
+    expect(board.update(game, k.input, ['pickHard'], 2)).toBe(false);
+    expect(board.choice).toBe('hard');
+    expect(board.update(game, k.input, ['pickHard'], 3)).toBe(true);
+    expect(data.difficulty).toBe('hard');
+    board.showTitle();
+    expect(board.update(game, k.input, ['none'], 4)).toBe(true);
+    // Presses made during play never act on the next card.
+    k.press('Digit1');
+    k.press('Tab');
+    board.update({ ...game, status: 'playing' }, k.input, NONE, 5);
+    board.update(overOn('hard', 0), k.input, NONE, 6 + ENTRY_LOCK_MS);
+    board.update(overOn('hard', 0), k.input, NONE, 7 + ENTRY_LOCK_MS);
+    expect([board.choice, board.tab]).toEqual(['hard', 'hard']);
   });
 });

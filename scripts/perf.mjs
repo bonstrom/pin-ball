@@ -46,6 +46,8 @@ const HUD = 70;
 const LEFT_BUTTON = { x: 85, y: 850 };
 const RIGHT_BUTTON = { x: 470, y: 850 };
 const PLUNGER = { x: 562, y: 860 };
+/** On the start card, clear of its difficulty buttons (CARD_LAYOUT in src/card-layout.ts): starts the game. */
+const START_CARD = { x: 277, y: 300 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -136,6 +138,9 @@ async function runLevel(context, url, rate, level) {
     return true;
   };
 
+  // The page opens on the start card (issue 2b): tap the card, away from its buttons, to play.
+  await touch(START_CARD, TAP_MS);
+  await page.waitForFunction(() => window.__pinball.board.phase !== 'title');
   // Settle, launch, then measure.
   await sleep(1500);
   await launchIfWaiting();

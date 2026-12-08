@@ -2,8 +2,8 @@
 import Matter from 'matter-js';
 import { describe, expect, it } from 'vitest';
 import { BALL_BONUS, BALL_SAVE_MS, BULLET, CHARGE_THRESHOLD, POINTS, TABLE } from './config';
-import { togglePause } from './game-state';
-import { FINAL_LEVEL, LEVELS } from './levels';
+import { setDifficulty, togglePause } from './game-state';
+import { FINAL_LEVEL, LEVELS, targetFor } from './levels';
 import { ballsDrawnByCore } from './render/hooks';
 import { CATEGORY, DOOR } from './table';
 import { NO_CONTROLS, TRANSITION_MS, World, type Controls, type GameEvent } from './world';
@@ -313,7 +313,7 @@ describe('world', () => {
     /** Puts the level one bumper hit short of its target and drops the ball onto bumper 0. */
     const openDoor = (world: World): GameEvent[] => {
       world.game.status = 'playing';
-      world.game.levelScore = LEVELS[world.game.level]!.target - 1;
+      world.game.levelScore = targetFor(LEVELS[world.game.level]!, 'normal') - 1;
       const bumper = world.table.bumpers[0]!;
       placeBall(world, bumper.x, bumper.y - bumper.r - 15, 0, 3);
       const events: GameEvent[] = [];
@@ -323,6 +323,36 @@ describe('world', () => {
 
     /** Sends the ball straight up into the door from just below it. */
     const shootAtDoor = (world: World) => placeBall(world, DOOR.x, 70, 0, -14);
+
+    it.each([
+      ['easy', 5000],
+      ['normal', 5000],
+      ['hard', 7000],
+    ] as const)('issue 2b: on %s the level 1 door opens at exactly %i level points, as on commit e5d8377 for Easy', (difficulty, target) => {
+      const world = new World();
+      expect(setDifficulty(world.game, difficulty, 0)).toBe(true);
+      world.game.status = 'playing';
+      world.scorePoints(target - 1);
+      expect(world.game.doorOpen).toBe(false);
+      expect(world.doorPassable).toBe(false);
+      expect(world.takeEvents()).not.toContain('doorOpen');
+      world.scorePoints(1);
+      expect(world.game.levelScore).toBe(target);
+      expect(world.game.doorOpen).toBe(true);
+      expect(world.doorPassable).toBe(true);
+      expect(world.takeEvents()).toContain('doorOpen');
+    });
+
+    it('issue 2b: restart keeps the difficulty, or takes a new one with its best score', () => {
+      const world = new World(0);
+      setDifficulty(world.game, 'hard', 50);
+      world.game.status = 'gameOver';
+      world.restart();
+      expect(world.game).toMatchObject({ difficulty: 'hard', highScore: 50, status: 'ready' });
+      world.game.status = 'won';
+      world.restart('easy', 9);
+      expect(world.game).toMatchObject({ difficulty: 'easy', highScore: 9, bestBefore: 9, level: 0 });
+    });
 
     it('the closed door blocks the ball', () => {
       const world = new World();
@@ -699,7 +729,7 @@ describe('world', () => {
     it('the bonus can open the door', () => {
       const world = new World();
       world.game.status = 'playing';
-      world.game.levelScore = LEVELS[0]!.target - 10;
+      world.game.levelScore = targetFor(LEVELS[0]!, 'normal') - 10;
       tally(world, 1, 0);
       placeBall(world, TABLE.centerX, 860);
       run(world, 30);
