@@ -148,4 +148,6 @@ const COLUMNS: { title: string; value: (run: Run) => string }[] = [
       ['spinnerStart', 'saucer', 'mover'].map((k) => (((r.toys.shots[k] ?? 0) * 60 * FPS) / Math.max(1, r.toys.frames)).toFixed(1)).join('/') },
   { title: 'mins-on-level', value: (r) => (r.toys.frames / 60 / FPS).toFixed(1) },
   { title: `target(${DIFFICULTY})`, value: (r) => String(r.target) },
+  { title: 'specials/min', value: (r) =>
+      (((['butterfly', 'appleDrop', 'balloon', 'prism', 'gust', 'magnet'].reduce((n, k) => n + (r.toys.shots[k] ?? 0), 0)) * 60 * FPS) / Math.max(1, r.toys.frames)).toFixed(1) },
 ];

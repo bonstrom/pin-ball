@@ -28,14 +28,19 @@ interface Count {
  * toys. The rails and walls are in the cached static layer; what grew is the per-frame toys (a
  * spinner blade, a saucer ring, a mover, each with its glow) and the ramp-mouth arrows: Confetti
  * (one spinner, two movers) and Gale (two spinners) most. Cider's and Crystal's went down.
+ * Re-recorded for issue 3b, which gave each table its pony special: 26-56 more calls per steady
+ * frame (the butterflies, apple pips, balloon, prism, wind streaks and magnet star, all stamped
+ * from pre-rendered sprites), and no new gradient or blur. While a special is active the frame is
+ * busier still, most on Crystal (the lit prism's beams and glints, about 1100 calls) and Nova (a
+ * magnet pass, about 1190): that is not measured here.
  */
 const BUDGET: Count[] = [
-  { calls: 747, gradients: 19, shadowBlurs: 18 }, // L1 Buttercup (+ saucer)
-  { calls: 858, gradients: 21, shadowBlurs: 23 }, // L2 Cider (+ right ramp)
-  { calls: 1074, gradients: 23, shadowBlurs: 25 }, // L3 Confetti (+ spinner, two movers, ramp)
-  { calls: 847, gradients: 22, shadowBlurs: 22 }, // L4 Crystal (+ saucer, two ramps)
-  { calls: 745, gradients: 18, shadowBlurs: 23 }, // L5 Gale (+ two spinners, loop ramp)
-  { calls: 979, gradients: 19, shadowBlurs: 22 }, // L6 Nova (+ saucer, spinner, mover, two ramps)
+  { calls: 803, gradients: 19, shadowBlurs: 18 }, // L1 Buttercup (+ saucer, butterflies)
+  { calls: 892, gradients: 21, shadowBlurs: 23 }, // L2 Cider (+ right ramp, apple pips)
+  { calls: 1105, gradients: 23, shadowBlurs: 25 }, // L3 Confetti (+ spinner, two movers, ramp, balloon)
+  { calls: 876, gradients: 22, shadowBlurs: 22 }, // L4 Crystal (+ saucer, two ramps, prism)
+  { calls: 771, gradients: 18, shadowBlurs: 23 }, // L5 Gale (+ two spinners, loop ramp, wind streaks)
+  { calls: 1010, gradients: 19, shadowBlurs: 22 }, // L6 Nova (+ saucer, spinner, mover, two ramps, magnet star)
 ];
 const SLACK = 1.25;
 
