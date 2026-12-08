@@ -160,3 +160,11 @@ startLoop(
   () => draw(world, touch, colorMode.mode),
   perf,
 );
+
+// Installable on a phone (PWA): the service worker in public/sw.js caches the game for offline play.
+// Production only, so the dev server never serves stale cached code.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+  });
+}

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Pony Pinball's app icon: a pearly ball with a gold star on the page's pastel sky.
+       Everything that matters sits inside the middle 80% so Android's round/maskable crop keeps it.
+       Rendered to public/icons by `npm run icons` (scripts/make-icons.mjs). -->
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#fff0f8"/>
+      <stop offset="0.55" stop-color="#e9ddff"/>
+      <stop offset="1" stop-color="#cfe6ff"/>
+    </radialGradient>
+    <radialGradient id="ball" cx="38%" cy="34%" r="70%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#ece8f7"/>
+      <stop offset="1" stop-color="#c9c2de"/>
+    </radialGradient>
+    <radialGradient id="star" cx="50%" cy="45%" r="60%">
+      <stop offset="0" stop-color="#fff6c2"/>
+      <stop offset="0.45" stop-color="#ffe680"/>
+      <stop offset="1" stop-color="#ffb300"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <!-- flippers -->
+  <g fill="#ed4a9b" stroke="#ffffff" stroke-width="8" stroke-linejoin="round">
+    <path d="M118 368 L226 410 L222 426 L110 392 Z"/>
+    <path d="M394 368 L286 410 L290 426 L402 392 Z"/>
+  </g>
+  <!-- ball -->
+  <circle cx="256" cy="222" r="118" fill="#ed4a9b" opacity="0.18"/>
+  <circle cx="256" cy="222" r="104" fill="url(#ball)" stroke="#ffffff" stroke-width="8"/>
+  <!-- star -->
+  <path fill="url(#star)" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"
+        d="M256 160 L273 204 L320 206 L283 235 L296 281 L256 255 L216 281 L229 235 L192 206 L239 204 Z"/>
+</svg>

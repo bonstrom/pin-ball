@@ -22,6 +22,15 @@ Live at <https://bonstrom.github.io/pin-ball>. `npm run deploy` runs the tests, 
 pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves. The site path comes from
 `homepage` in `package.json` (see `vite.config.ts`).
 
+### Install on a phone
+
+The site is an installable web app (PWA): open it on the phone, then **Add to Home Screen**
+(Safari's Share menu on iPhone; Chrome's ⋮ menu or install prompt on Android). It opens
+full screen in portrait and plays offline. The pieces: `public/manifest.webmanifest`, the
+icons in `public/icons` (drawn in `scripts/icon.svg`, rendered by `npm run icons`), and the
+service worker `public/sw.js`, registered from `src/main.ts` in production builds only. Pages
+load network first, so a new deploy reaches installed copies the next time they open online.
+
 ## Controls
 
 | Key   | Action                                                        |

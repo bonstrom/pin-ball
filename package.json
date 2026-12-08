@@ -11,7 +11,8 @@
     "perf": "node scripts/perf.mjs",
     "perf:check": "PERF=1 vitest run src/perf-budget.test.ts",
     "predeploy": "npm test && npm run build",
-    "deploy": "gh-pages -d dist"
+    "deploy": "gh-pages -d dist",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "matter-js": "^0.20.0"
