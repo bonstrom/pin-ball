@@ -12,6 +12,8 @@ export const KEYS = {
   highScores: 'pinball.highScores',
   /** The initials last used, e.g. `ABC`. */
   initials: 'pinball.initials',
+  /** '1' when all sound is muted. */
+  muted: 'pinball.muted',
 } as const;
 
 /** The stored string, or null when missing or storage is unavailable. */

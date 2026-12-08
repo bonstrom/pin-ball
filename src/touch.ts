@@ -10,6 +10,7 @@ export type Zone =
   | 'pause'
   | `initials${'Up' | 'Down'}${0 | 1 | 2}`
   | 'initialsOk'
+  | 'mute'
   | 'none';
 
 /** A screen zone: the control it works and whether a table point (x, y) is inside it. */
@@ -39,6 +40,8 @@ function entryZones(): ZoneRule[] {
  * later issue adds a zone as one entry (e.g. `mute` before `pause`, so the icon in the HUD wins).
  */
 export const ZONES: ZoneRule[] = [
+  // The mute icon, top right of the HUD (slot `mute`, x 564..586); right of the sun / moon slot.
+  { zone: 'mute', contains: (x, y) => x >= 562 && y < -TABLE.hudHeight + 30 },
   { zone: 'pause', contains: (_, y) => y < 0 },
   { zone: 'shot', contains: (x, y) => Math.hypot(x - BULLET.spawnX, y - BULLET.spawnY) < TOUCH.shotRadius },
   { zone: 'plunger', contains: (x, y) => x >= TABLE.laneWallX - 6 && y > TOUCH.plungerZoneY },
@@ -85,8 +88,8 @@ export class TouchInput implements TouchView {
       (e) => {
         const { x, y } = toTable(e.clientX, e.clientY);
         const zone = this.entryZones ? zoneAt(x, y, WITH_ENTRY) : zoneAt(x, y);
-        // Desktop keeps the keyboard; a mouse can only click the magic shot.
-        if (e.pointerType === 'mouse' && zone !== 'shot') return;
+        // Desktop keeps the keyboard; a mouse can only click the magic shot and the mute icon.
+        if (e.pointerType === 'mouse' && zone !== 'shot' && zone !== 'mute') return;
         if (e.pointerType !== 'mouse') this.enabled = true;
         e.preventDefault();
         onFirstTouch();

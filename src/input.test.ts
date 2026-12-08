@@ -90,6 +90,17 @@ describe('text entry', () => {
     expect(input.takePress('KeyP')).toBe(true);
   });
 
+  it('M (mute) is a shortcut, and does nothing while initials are typed', () => {
+    const { input, key } = keyboard();
+    expect(SHORTCUT_KEYS).toContain('KeyM');
+    key('keydown', 'KeyM');
+    expect(input.takePress('KeyM')).toBe(true);
+    input.textEntry = true;
+    key('keydown', 'KeyM');
+    expect(input.takePress('KeyM')).toBe(false);
+    expect(input.takeTyped()).toEqual(['M']);
+  });
+
   it('a new shortcut key is one entry in the list', () => {
     const { input, key } = keyboard();
     SHORTCUT_KEYS.push('KeyM');

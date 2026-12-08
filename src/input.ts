@@ -5,6 +5,7 @@
  */
 export const SHORTCUT_KEYS: string[] = [
   'KeyP',
+  'KeyM',
 ];
 
 const PLAY_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space', 'Enter', 'Backspace'];
