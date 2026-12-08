@@ -4,9 +4,11 @@
  * issue adds a setting as one entry at the end. (`?perf=1` is not a dev setting: it lives outside.)
  *
  *   ?level=N (1-6) starts on that level;  &score=N sets the score;  &door=open opens the door;
- *   &magic=full fills the magic meter;  &demo=won|over|transition|paused shows that screen.
+ *   &magic=full fills the magic meter;  &demo=won|over|transition|paused shows that screen;
+ *   &ramp=1 serves the ball at the first ramp's mouth, fast enough to go up (issue 1a).
  */
 import { togglePause, win } from './game-state';
+import { serveAtRamp } from './ramps';
 import type { World } from './world';
 
 export type DevSetting = (world: World, value: string) => void;
@@ -31,6 +33,9 @@ export const DEV_SETTINGS: Record<string, DevSetting> = {
     else if (value === 'over') world.game.status = 'gameOver';
     else if (value === 'paused') togglePause(world.game);
     else if (value === 'transition') world.transition = { toLevel: Math.min(5, world.game.level + 1), untilMs: Infinity };
+  },
+  ramp: (world, value) => {
+    if (value === '1') serveAtRamp(world);
   },
 };
 

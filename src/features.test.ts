@@ -40,8 +40,9 @@ function recorder(extra: Partial<Feature> = {}) {
 }
 
 describe('features', () => {
-  it('none are registered yet', () => {
-    expect(FEATURES).toEqual([]);
+  it('every registered feature is a hook object, listed once', () => {
+    for (const f of FEATURES) expect(typeof f).toBe('object');
+    expect(new Set(FEATURES).size).toBe(FEATURES.length);
   });
 
   it('builds the level, then serves the ball', () => {

@@ -58,6 +58,8 @@ const DEFINED: Partial<Record<GameEvent, Note[]>> = {
     note(G6, 1.2, 0.9, 'triangle', 0.5),
     ...arpeggio([C7, E7, C7, E7], 0.08, 0.08, 'sine', 0.4).map((n): Note => [n[0], n[1], n[2] + 1.3, n[3], n[4], n[5]]),
   ],
+  rampEnter: [note(C5, 0, 0.45, 'triangle', 0.7, C6), note(G5, 0.05, 0.4, 'sine', 0.4, G6)],
+  ramp: [...arpeggio([G5, C6, E6], 0.07, 0.12, 'square', 0.4), note(G6, 0.21, 0.3, 'triangle', 0.8), note(C7, 0.21, 0.3, 'sine', 0.5)],
 };
 
 const SILENCE: Note[] = [];

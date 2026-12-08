@@ -6,10 +6,13 @@
  *   orbit along the top of the dome that a plunger launch follows;
  * - the region under the door (x 250–350, y < 105) stays clear, so a ball can reach the door,
  *   and on the final level the star target fits there;
- * - no resting pockets: gaps are either wider than the ball or narrower than it.
+ * - no resting pockets: gaps are either wider than the ball or narrower than it;
+ * - ramps (issue 1a): every mouth is reachable by a flipper shot, and every exit point is clear
+ *   of lower-layer bodies.
  */
 import { TABLE } from './config';
 import { LEVELS } from './levels';
+import { smooth } from './ramp-geometry';
 import { mirror, pt, type Layout, type Line, type Point, type TargetSpec } from './table';
 
 const { left, laneWallX } = TABLE;
@@ -68,9 +71,18 @@ export const CLASSIC: Layout = (() => {
   };
 })();
 
-/** Buttercup: open and gentle. Few, big, well-spaced flower bumpers and a wide-open way to the door. */
+/**
+ * Buttercup: open and gentle. Few, big, well-spaced flower bumpers and a wide-open way to the door.
+ * One ramp (issue 1a): its mouth sits on the left flipper's natural shot line (up and a little
+ * left, x 100-160 at y 500); the rail climbs over the left bumper, arcs under the top lanes and
+ * comes down the right side into the right inlane.
+ */
 const BUTTERCUP: Layout = (() => {
   const top = lanes([140, 187, 234], 125, 170);
+  const shotLine = pt(-0.4, -0.92);
+  const across = pt(0.92, -0.4);
+  const mouth = pt(130, 500);
+  const exit = pt(472, 628);
   return {
     bumpers: [bumper(170, 300, 32), bumper(390, 300, 32), bumper(280, 420, 30)],
     slingshots: SLINGSHOTS,
@@ -78,6 +90,33 @@ const BUTTERCUP: Layout = (() => {
     rollovers: top.rollovers,
     walls: [...DEFLECTORS, ...top.walls],
     bumperStyle: 'flower',
+    ramps: [
+      {
+        id: 'left-ramp',
+        entry: {
+          a: pt(mouth.x - across.x * 30, mouth.y - across.y * 30),
+          b: pt(mouth.x + across.x * 30, mouth.y + across.y * 30),
+          direction: shotLine,
+        },
+        minSpeed: 14,
+        path: smooth([
+          mouth,
+          pt(114, 430),
+          pt(125, 360),
+          pt(160, 290),
+          pt(215, 235),
+          pt(300, 210),
+          pt(385, 225),
+          pt(455, 265),
+          pt(500, 330),
+          pt(515, 420),
+          pt(508, 520),
+          pt(485, 590),
+          exit,
+        ]),
+        exit: { at: exit, velocity: pt(-1, 3) },
+      },
+    ],
   };
 })();
 

@@ -49,6 +49,7 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
     w.jumpToLevel(level);
     const s = { hold: 0, side: null as 'left' | 'right' | null, pull: 0 };
     let drains = 0;
+    let ramps = 0;
     const frames = MINUTES * 60 * FPS;
     const target = LEVELS[level]!.target;
     for (let i = 0; i < frames; i++) {
@@ -57,6 +58,7 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
       const before = w.game.ballsLeft;
       w.step(bot(w, s, rnd));
       if (w.game.ballsLeft < before) drains++;
+      ramps += w.takeEvents().filter((e) => e === 'ramp').length;
       w.game.ballsLeft = 3;
       if (w.game.status === 'gameOver') w.game.status = 'ready';
     }
@@ -84,6 +86,7 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
     }
     const avgDoor = times.length ? times.reduce((a, b) => a + b, 0) / times.length : Infinity;
     const run: Run = { level, ppm, target, drains, times, avgDoor, doorDrains };
+    run.ramps = ramps;
     console.log(`L${level + 1} ${LEVELS[level]!.pony.padEnd(16)} ` + COLUMNS.map((c) => `${c.title}=${c.value(run)}`).join(' '));
   }
 }, 900000);
@@ -99,6 +102,8 @@ interface Run {
   times: number[];
   avgDoor: number;
   doorDrains: number;
+  /** Ramps made with the door kept shut (issue 1a). */
+  ramps?: number;
 }
 
 /** The report's columns, in order. A later issue adds a column as one entry. */
@@ -109,4 +114,5 @@ const COLUMNS: { title: string; value: (run: Run) => string }[] = [
   { title: 'door-entries', value: (r) => String(r.times.length) },
   { title: 'avg-secs-to-door', value: (r) => r.avgDoor.toFixed(0) },
   { title: 'drains-while-door-open/min', value: (r) => (r.doorDrains / MINUTES).toFixed(1) },
+  { title: 'ramps/min', value: (r) => ((r.ramps ?? 0) / MINUTES).toFixed(1) },
 ];

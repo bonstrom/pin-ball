@@ -4,5 +4,8 @@
  *   export const FEATURES: Feature[] = [toys];
  */
 import type { Feature } from '../features';
+import { ramps } from '../ramps';
 
-export const FEATURES: Feature[] = [];
+export const FEATURES: Feature[] = [
+  ramps,
+];

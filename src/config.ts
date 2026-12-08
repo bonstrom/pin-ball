@@ -61,6 +61,7 @@ export const POINTS = {
   target: 250,
   bankBonus: 1000,
   rollover: 50,
+  ramp: 500,
 } as const;
 
 export const CHARGE_THRESHOLD = 1000;

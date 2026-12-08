@@ -1,10 +1,10 @@
 /** Headless checks that every pony table is playable. */
 import Matter from 'matter-js';
 import { describe, expect, it } from 'vitest';
-import { PHYSICS, TABLE } from './config';
+import { FLIPPER, PHYSICS, TABLE } from './config';
 import { LAYOUTS } from './layouts';
 import { LEVELS } from './levels';
-import { DOOR } from './table';
+import { CATEGORY, DOOR } from './table';
 import { NO_CONTROLS, World, type Controls } from './world';
 
 const { Body, Query } = Matter;
@@ -50,6 +50,18 @@ function* flipperShots() {
         yield { side, x, delay };
       }
 }
+
+/** Where each raised flipper's tip is (a ball launched from just above it). */
+const FLIPPER_TIPS = (['left', 'right'] as const).map((side) => {
+  const up = (FLIPPER.activeAngle * Math.PI) / 180;
+  const pivotX = side === 'left' ? FLIPPER.leftPivotX : FLIPPER.rightPivotX;
+  const dx = FLIPPER.length * Math.cos(up) * (side === 'left' ? 1 : -1);
+  return { side, x: pivotX + dx, y: FLIPPER.pivotY - FLIPPER.length * Math.sin(up) };
+});
+/** About the fastest a flipper sends the ball (measured: 27-28 px per frame off the tip). */
+const FULL_SPEED = 26;
+/** The categories a lower-layer ball collides with. */
+const LOWER_MASK = CATEGORY.TABLE | CATEGORY.BULLET | CATEGORY.PADDLE | CATEGORY.GATE | CATEGORY.DOOR;
 
 describe.each(LEVELS.map((l, i) => [i, l.pony] as const))('level %i (%s) table', (level) => {
   it('has a layout per level with a bumper style', () => {
@@ -120,6 +132,55 @@ describe.each(LEVELS.map((l, i) => [i, l.pony] as const))('level %i (%s) table',
     console.log(`level ${level + 1} (${LEVELS[level]!.pony}): ${hits}/${tries} flipper shots reach the door`);
     expect(hits).toBeGreaterThan(0);
   }, 120000);
+
+  it('every ramp mouth can be hit from a flipper tip at full speed', () => {
+    for (const ramp of LAYOUTS[level]!.ramps ?? []) {
+      const angles: string[] = [];
+      for (const tip of FLIPPER_TIPS)
+        for (let deg = -80; deg <= 80; deg += 2) {
+          const world = levelWorld(level);
+          const a = (deg * Math.PI) / 180;
+          place(world, tip.x, tip.y - 15, Math.sin(a) * FULL_SPEED, -Math.cos(a) * FULL_SPEED);
+          if (run(world, 2 * FPS, {}, () => world.balls[0]!.layer === 'upper')) angles.push(`${tip.side} ${deg}°`);
+        }
+      console.log(`level ${level + 1} ramp ${ramp.id}: entered from ${angles.join(', ')}`);
+      expect(angles.length, ramp.id).toBeGreaterThan(0);
+    }
+  }, 60000);
+
+  it('every ramp mouth is made by some real flipper shot', () => {
+    for (const ramp of LAYOUTS[level]!.ramps ?? []) {
+      let made = 0;
+      let tries = 0;
+      for (const shot of flipperShots()) {
+        const world = levelWorld(level);
+        place(world, shot.x, 740);
+        run(world, shot.delay);
+        tries++;
+        run(world, 3 * FPS, { [shot.side]: true }, () => world.shots.ramp?.[ramp.id] !== undefined);
+        if (world.shots.ramp?.[ramp.id]) made++;
+      }
+      console.log(`level ${level + 1} ramp ${ramp.id}: ${made}/${tries} flipper shots make it`);
+      expect(made, ramp.id).toBeGreaterThan(0);
+    }
+  }, 120000);
+
+  it('every ramp exit point is clear of lower-layer bodies', () => {
+    const world = levelWorld(level);
+    // What a lower-layer ball collides with: no rails, no sensors.
+    const solid = world.engine.world.bodies.filter(
+      (b) => !b.isSensor && b !== world.ball && (b.collisionFilter.category! & LOWER_MASK) !== 0,
+    );
+    for (const ramp of LAYOUTS[level]!.ramps ?? []) {
+      const { x, y } = ramp.exit.at;
+      const r = PHYSICS.ballRadius + 2;
+      for (let a = 0; a < 16; a++) {
+        const p = { x: x + r * Math.cos((a * Math.PI) / 8), y: y + r * Math.sin((a * Math.PI) / 8) };
+        expect(Query.point(solid, p).map((b) => b.label), `${ramp.id} exit at ${a}`).toEqual([]);
+      }
+      expect(Query.point(solid, { x, y })).toEqual([]);
+    }
+  });
 
   it('every bumper, slingshot, target and rollover scores when the ball hits it', () => {
     const { table } = levelWorld(level);
