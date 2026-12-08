@@ -75,8 +75,8 @@ describe('difficulty (issue 2b)', () => {
 
   it.each([
     ['easy', 5000],
-    ['normal', 5000],
-    ['hard', 7000],
+    ['normal', 12000],
+    ['hard', 18000],
   ] as const)('on %s the level 1 door opens at exactly %i level points', (difficulty, target) => {
     const s = createGameState(0, difficulty);
     expect(currentTarget(s)).toBe(target);

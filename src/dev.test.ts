@@ -32,7 +32,7 @@ describe('dev settings', () => {
     expect(applyDevSettings(world, '?difficulty=hard')).toBe(true);
     expect(world.game.difficulty).toBe('hard');
     world.forceDoorOpen();
-    expect(world.game.levelScore).toBe(7000);
+    expect(world.game.levelScore).toBe(18000);
     expect(applyDevSettings(new World(), '?nothing=1')).toBe(false);
     applyDevSettings(world, '?difficulty=bogus');
     expect(world.game.difficulty).toBe('normal');

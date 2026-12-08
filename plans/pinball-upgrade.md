@@ -178,9 +178,9 @@ satisfies it.
 | 1f | Music | Complete (merged) |
 | 2a | Table layouts | Complete (merged) |
 | 2b | Difficulty choice | Complete (merged) |
-| 3a | Missions | Not started |
-| 3b | Pony specials | Not started |
-| 3c | Win bonus | Not started |
+| 3a | Missions | Complete (merged) |
+| 3b | Pony specials | Complete (merged) |
+| 3c | Win bonus | Complete (merged) |
 | 4a | Light and dark mode | Not started |
 | 5a | Tuning, docs, deploy | Not started |
 
@@ -221,6 +221,32 @@ Open points handed on:
   the "NEXT GAME" picker.
 - The autoplay bot now stays on its level (2a), so numbers from before `fbe1c19` are not
   comparable.
+
+### Notes from the wave 3 merge (2026-12-08)
+Merged at `01b0cd4`: 621 tests pass, build and `npm run perf:check` pass.
+
+**Performance regression, left open on the user's decision (2026-12-08): finish first, fix later.**
+`npm run perf`, run alone: 4x 51.2 fps, input delay 51.5 / 70.2 ms (wave 2: 57.0 fps, 43.9 /
+59.5 ms); 6x 31.2 fps, 80.8 / 111.3 ms. No taps lost. Benching each step on Nova at 4x:
+before wave 3 59.0 fps, with 3a alone 46.0 fps, with 3b and 3c on top 44.7 fps. So the drop
+comes from issue 3a's per-frame drawing (the glow of the lit shots in `src/render/missions.ts`;
+script time did not change, so it is painting cost). The fix is to render the glows once into
+sprites and stamp them, as 0b did for the glass sheen. An unfinished attempt is uncommitted in
+the 3a agent's worktree and is not on `main`.
+
+**Targets, set by an educated guess on the user's instruction (not tuned):** Easy unchanged
+(5,000 / 12,000 / 21,000 / 32,000 / 45,000 / 60,000). Normal 12,000 / 40,000 / 80,000 /
+125,000 / 140,000 / 200,000: about 0.9 to 1.4 minutes of the bot's play per level at its
+scoring rate with missions and specials (about 15k, 40k, 74k, 106k, 94k, 139k points per
+minute). Hard is 1.5x Normal. Easy is now very quick, because the new tables score several
+times faster than the old ones. Adjust from the user's play.
+
+Open points handed on:
+- When mission 3 starts a multiball right after a serve, the "MULTIBALL" and "SKILL SHOT"
+  banners overlap.
+- Buttercup's butterflies raise its scoring by 64 % (about 10 catches a minute).
+- The "BALL SAVER" label stays lit during a multiball.
+- No sound or music has been heard by a person; nobody has played by hand.
 
 ## Final Recap
 _(write when all issues complete: summary of the entire piece of work)_

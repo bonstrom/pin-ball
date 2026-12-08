@@ -336,8 +336,8 @@ describe('world', () => {
 
     it.each([
       ['easy', 5000],
-      ['normal', 5000],
-      ['hard', 7000],
+      ['normal', 12000],
+      ['hard', 18000],
     ] as const)('issue 2b: on %s the level 1 door opens at exactly %i level points, as on commit e5d8377 for Easy', (difficulty, target) => {
       const world = new World();
       expect(setDifficulty(world.game, difficulty, 0)).toBe(true);

@@ -145,11 +145,9 @@ describe('targets per difficulty (issue 2b)', () => {
     expect(LEVELS.map((l) => targetFor(l, 'easy'))).toEqual([5000, 12000, 21000, 32000, 45000, 60000]);
   });
 
-  it('until issue 5a: Normal is the same as Easy and Hard is 1.3× Easy rounded to 1000', () => {
-    for (const l of LEVELS) {
-      expect(targetFor(l, 'normal')).toBe(targetFor(l, 'easy'));
-      expect(targetFor(l, 'hard')).toBe(Math.round((targetFor(l, 'easy') * 1.3) / 1000) * 1000);
-    }
+  it('Normal and Hard are the guessed targets (Hard is 1.5× Normal)', () => {
+    expect(LEVELS.map((l) => targetFor(l, 'normal'))).toEqual([12000, 40000, 80000, 125000, 140000, 200000]);
+    expect(LEVELS.map((l) => targetFor(l, 'hard'))).toEqual([18000, 60000, 120000, 190000, 210000, 300000]);
   });
 
   it.each(['easy', 'normal', 'hard'] as const)('rises level by level on %s', (d) => {
