@@ -176,8 +176,8 @@ satisfies it.
 | 1d | Scoring extras | Complete (merged) |
 | 1e | High scores | Complete (merged) |
 | 1f | Music | Complete (merged) |
-| 2a | Table layouts | Not started |
-| 2b | Difficulty choice | Not started |
+| 2a | Table layouts | Complete (merged) |
+| 2b | Difficulty choice | Complete (merged) |
 | 3a | Missions | Not started |
 | 3b | Pony specials | Not started |
 | 3c | Win bonus | Not started |
@@ -202,6 +202,25 @@ Open points handed on:
 - **Sounds and music (user):** nothing added in wave 1 has been heard by a person.
   `node scripts/render-tunes.mjs --wav <folder>` writes each tune to a file.
 - Merge interplay found: two ramps in a row are a 2-combo (the ramp test was updated).
+
+### Notes from the wave 2 merge (2026-12-08)
+Merged without conflicts at `efcb256`: 497 tests pass, build and `npm run perf:check` pass.
+`npm run perf`, run alone: 4x 57.0 fps, input delay 43.9 / 59.5 ms, 106 / 106 taps; 6x 34.7 fps,
+72.7 / 93.6 ms, 94 / 94 taps. The 6x frame rate has gone 39.1 (0b) -> 36.7 (wave 1) -> 34.7
+(wave 2); update time per frame 1.0 -> 1.3 -> 1.6 ms. Issue 5a should look at the slowest
+tables (Gale 31.3 fps, Nova 33.0 fps at 6x).
+
+Open points handed on:
+- **Scoring rate (5a):** the bot's points per minute roughly doubled to tripled on Confetti,
+  Crystal, Gale and Nova (spinners and movers score often), so today's targets are reached
+  much sooner. Tune Normal and Hard against the fixed bot.
+- **Confetti's door (5a):** the bot rarely reaches it (0 to 12 door entries in 30 minutes),
+  although 24 of 182 aimed flipper shots do.
+- **Crystal's top (user to judge):** the two crossing rails make it the busiest table.
+- **Game-over card (user to judge):** Easy / Normal / Hard appears twice, as table tabs and as
+  the "NEXT GAME" picker.
+- The autoplay bot now stays on its level (2a), so numbers from before `fbe1c19` are not
+  comparable.
 
 ## Final Recap
 _(write when all issues complete: summary of the entire piece of work)_
