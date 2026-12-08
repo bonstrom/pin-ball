@@ -168,7 +168,7 @@ satisfies it.
 ## Status
 | Issue | What | Status |
 | --- | --- | --- |
-| 0a | Foundation | In progress |
+| 0a | Foundation | Complete (merged) |
 | 0b | Performance and flipper response | Complete (merged; low detail mode and deploy wait for the user) |
 | 1a | Ramps and rails | Not started |
 | 1b | Table toys | Not started |
