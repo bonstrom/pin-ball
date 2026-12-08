@@ -47,9 +47,16 @@ export interface ScoreResult {
 
 /** Adds `basePoints` times the level multiplier to the total and the level score. */
 export function addScore(state: GameState, basePoints: number): ScoreResult {
+  return addPoints(state, basePoints * LEVELS[state.level]!.multiplier);
+}
+
+/**
+ * Adds `points` exactly as given (already multiplied; see `scoreMultiplier` in `src/scoring.ts`)
+ * to the total and the level score, and opens the door when the level target is reached.
+ */
+export function addPoints(state: GameState, points: number): ScoreResult {
   if (isOver(state)) return { points: 0, doorOpened: false };
   const level = LEVELS[state.level]!;
-  const points = basePoints * level.multiplier;
   state.score += points;
   state.levelScore += points;
   if (state.score > state.highScore) state.highScore = state.score;

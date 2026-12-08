@@ -3,7 +3,11 @@ import { TABLE } from './config';
 
 const { Bodies } = Matter;
 
-export const CATEGORY = { TABLE: 1, BALL: 2, BULLET: 4, PADDLE: 8, GATE: 16, DOOR: 32 } as const;
+/**
+ * Collision categories. `RAIL` is the raised second layer (ramps): only a ball on the upper layer
+ * collides with it. `SENSOR_UPPER` is for sensors only an upper-layer ball triggers (ramp exits).
+ */
+export const CATEGORY = { TABLE: 1, BALL: 2, BULLET: 4, PADDLE: 8, GATE: 16, DOOR: 32, RAIL: 64, SENSOR_UPPER: 128 } as const;
 
 export interface Point {
   x: number;
@@ -24,6 +28,46 @@ export interface TargetSpec {
   angle: number;
 }
 
+/**
+ * A ramp (issue 1a): a ball crossing the mouth segment `entry.a`-`entry.b` in `entry.direction` at
+ * `minSpeed` or more rides the raised rail along `path` and leaves at `exit.at` with `exit.velocity`.
+ */
+export interface RampSpec {
+  id: string;
+  entry: { a: Point; b: Point; direction: Point };
+  minSpeed: number;
+  /** Centre line of the rail. */
+  path: Point[];
+  exit: { at: Point; velocity: Point };
+}
+
+/** A spinner (issue 1b): a flat plate across a lane at (x, y), turned by `angle`, `width` wide. */
+export interface SpinnerSpec {
+  id: string;
+  x: number;
+  y: number;
+  angle: number;
+  width: number;
+}
+
+/** A saucer hole (issue 1b) of radius `r` that holds a slow ball and kicks it out with `kick`. */
+export interface SaucerSpec {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
+  kick: Point;
+}
+
+/** A moving target (issue 1b), `w` × `h`, sliding back and forth along `path` once per `periodMs`. */
+export interface MoverSpec {
+  id: string;
+  path: Point[];
+  periodMs: number;
+  w: number;
+  h: number;
+}
+
 /** Everything that differs between levels. The frame (see `createTable`) is shared. */
 export interface Layout {
   bumpers: { x: number; y: number; r: number }[];
@@ -40,6 +84,13 @@ export interface Layout {
   walls: Line[];
   /** How the renderer draws this table's bumpers. */
   bumperStyle: BumperStyle;
+  // Filled by later issues; `createTable` ignores them. Each spec's `id` is stable (missions refer to it).
+  ramps?: RampSpec[];
+  spinners?: SpinnerSpec[];
+  saucers?: SaucerSpec[];
+  movers?: MoverSpec[];
+  /** The pony special on this table (issue 3b replaces this with its tagged union). */
+  special?: { kind: string };
 }
 
 export type BumperStyle = 'flower' | 'apple' | 'balloon' | 'gem' | 'cloud' | 'star';
