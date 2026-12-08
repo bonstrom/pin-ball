@@ -24,15 +24,18 @@ interface Count {
 
 /**
  * Recorded budgets (one frame, door closed, ball on the plunger, touch buttons shown), per level 1-6.
- * Recorded 2026-12-08 for issue 0b.
+ * Recorded 2026-12-08 for issue 0b; re-recorded for issue 2a, which gave every table ramps and
+ * toys. The rails and walls are in the cached static layer; what grew is the per-frame toys (a
+ * spinner blade, a saucer ring, a mover, each with its glow) and the ramp-mouth arrows: Confetti
+ * (one spinner, two movers) and Gale (two spinners) most. Cider's and Crystal's went down.
  */
 const BUDGET: Count[] = [
-  { calls: 703, gradients: 20, shadowBlurs: 16 }, // L1 Buttercup
-  { calls: 833, gradients: 24, shadowBlurs: 21 }, // L2 Cider
-  { calls: 999, gradients: 22, shadowBlurs: 19 }, // L3 Confetti
-  { calls: 870, gradients: 26, shadowBlurs: 24 }, // L4 Crystal
-  { calls: 726, gradients: 19, shadowBlurs: 16 }, // L5 Gale
-  { calls: 1017, gradients: 23, shadowBlurs: 20 }, // L6 Nova
+  { calls: 747, gradients: 19, shadowBlurs: 18 }, // L1 Buttercup (+ saucer)
+  { calls: 858, gradients: 21, shadowBlurs: 23 }, // L2 Cider (+ right ramp)
+  { calls: 1074, gradients: 23, shadowBlurs: 25 }, // L3 Confetti (+ spinner, two movers, ramp)
+  { calls: 847, gradients: 22, shadowBlurs: 22 }, // L4 Crystal (+ saucer, two ramps)
+  { calls: 745, gradients: 18, shadowBlurs: 23 }, // L5 Gale (+ two spinners, loop ramp)
+  { calls: 979, gradients: 19, shadowBlurs: 22 }, // L6 Nova (+ saucer, spinner, mover, two ramps)
 ];
 const SLACK = 1.25;
 
