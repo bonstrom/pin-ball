@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BULLET, TABLE, TOUCH } from './config';
-import { TouchInput, ZONES, zoneAt, type ZoneRule } from './touch';
+import { ENTRY_LAYOUT } from './initials';
+import { ENTRY_ZONES, TouchInput, ZONES, zoneAt, type ZoneRule } from './touch';
 
 /** A stand-in for `window` that the touch handler can listen on. */
 function touchScreen() {
@@ -112,5 +113,40 @@ describe('zone list', () => {
     expect(zoneAt(550, -30, [corner, ...ZONES])).toBe('shot');
     expect(zoneAt(100, -30, [corner, ...ZONES])).toBe('pause');
     expect(zoneAt(550, -30, [...ZONES, corner])).toBe('pause');
+  });
+});
+
+describe('initials entry zones', () => {
+  const L = ENTRY_LAYOUT;
+  const withEntry = [...ENTRY_ZONES, ...ZONES];
+  it('puts an up and a down arrow on each letter, and OK below', () => {
+    for (const i of [0, 1, 2] as const) {
+      expect(zoneAt(L.columnX(i), L.upY, withEntry)).toBe(`initialsUp${i}`);
+      expect(zoneAt(L.columnX(i), L.downY, withEntry)).toBe(`initialsDown${i}`);
+      expect(zoneAt(L.columnX(i) + L.columnHalfWidth - 1, L.upY - L.arrowHalfHeight + 1, withEntry)).toBe(`initialsUp${i}`);
+    }
+    expect(zoneAt(L.ok.x, L.ok.y, withEntry)).toBe('initialsOk');
+    expect(zoneAt(L.ok.x, L.letterY, withEntry)).toBe('none');
+  });
+  it('keeps every entry zone clear of the flippers, the plunger, the shot and the HUD', () => {
+    const entry = ENTRY_ZONES;
+    const others = ZONES;
+    expect(entry).toHaveLength(7);
+    for (let x = 0; x <= TABLE.width; x += 5) {
+      for (let y = -20; y <= 900; y += 5) {
+        if (!entry.some((z) => z.contains(x, y))) continue;
+        expect(zoneAt(x, y, others), `${x},${y}`).toBe('none');
+      }
+    }
+  });
+  it('reports a tap on an arrow like any other zone', () => {
+    const { touch, down } = touchScreen();
+    // Off by default: the same taps are no zone.
+    down(L.ok.x, L.ok.y)();
+    expect(touch.takeTaps()).toEqual(['none']);
+    touch.entryZones = true;
+    down(L.columnX(1), L.downY)();
+    down(L.ok.x, L.ok.y)();
+    expect(touch.takeTaps()).toEqual(['initialsDown1', 'initialsOk']);
   });
 });

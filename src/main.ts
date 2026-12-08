@@ -7,11 +7,12 @@ import { PerfRecorder, perfRequested } from './perf';
 import { startPerfOverlay } from './perf-overlay';
 import { createRenderer, startLoop } from './render';
 import { audioLatencyMs, play, unlockAudio } from './sound';
-import { loadHighScore, saveHighScore } from './storage';
+import { board } from './score-board';
+import { saveHighScore } from './storage';
 import { TouchInput } from './touch';
 import { World } from './world';
 
-const world = new World(loadHighScore());
+const world = new World(board.best);
 
 // Dev only, for testing and screenshots: the URL settings in src/dev.ts.
 if (import.meta.env.DEV) applyDevSettings(world, location.search);
@@ -65,13 +66,14 @@ const clearLatches = () => {
 startLoop(
   () => {
     const taps = touch.takeTaps();
-    const over = world.game.status === 'gameOver' || world.game.status === 'won';
     // On touch: the HUD pauses and any tap resumes. A new game takes a tap on the card, not a
     // flipper button, so a last mash of the flippers doesn't skip the game-over screen.
     if (input.takePress('KeyP') || taps.includes('pause') || (world.game.status === 'paused' && taps.length > 0)) {
       togglePause(world.game);
     }
-    const enter = input.takePress('Enter') || (over && taps.includes('none'));
+    // The high-score table: asks for initials first when the score makes it; true starts a new game.
+    const enter = board.update(world.game, input, taps, performance.now());
+    touch.entryZones = board.phase === 'entering';
     const spacePressed = input.takePress('Space');
     // While paused everything but P is ignored.
     if (world.game.status === 'paused') return clearLatches();

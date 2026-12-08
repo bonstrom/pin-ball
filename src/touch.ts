@@ -1,5 +1,6 @@
 /** Touch controls: screen zones for the flippers, plunger, magic shot and pause. */
 import { BULLET, TABLE, TOUCH } from './config';
+import { ENTRY_LAYOUT } from './initials';
 
 export type Zone =
   | 'left'
@@ -7,12 +8,30 @@ export type Zone =
   | 'plunger'
   | 'shot'
   | 'pause'
+  | `initials${'Up' | 'Down'}${0 | 1 | 2}`
+  | 'initialsOk'
   | 'none';
 
 /** A screen zone: the control it works and whether a table point (x, y) is inside it. */
 export interface ZoneRule {
   zone: Zone;
   contains(x: number, y: number): boolean;
+}
+
+/**
+ * The initials card's zones: they lie in the middle of the table, clear of every other zone.
+ */
+function entryZones(): ZoneRule[] {
+  const L = ENTRY_LAYOUT;
+  const rules: ZoneRule[] = [];
+  for (const i of [0, 1, 2] as const) {
+    const near = (x: number) => Math.abs(x - L.columnX(i)) <= L.columnHalfWidth;
+    rules.push({ zone: `initialsUp${i}`, contains: (x, y) => near(x) && Math.abs(y - L.upY) <= L.arrowHalfHeight });
+    rules.push({ zone: `initialsDown${i}`, contains: (x, y) => near(x) && Math.abs(y - L.downY) <= L.arrowHalfHeight });
+  }
+  const { ok } = L;
+  rules.push({ zone: 'initialsOk', contains: (x, y) => Math.abs(x - ok.x) <= ok.w / 2 && Math.abs(y - ok.y) <= ok.h / 2 });
+  return rules;
 }
 
 /**
@@ -26,6 +45,10 @@ export const ZONES: ZoneRule[] = [
   { zone: 'left', contains: (x, y) => y > TOUCH.flipperZoneY && x < TABLE.centerX },
   { zone: 'right', contains: (_, y) => y > TOUCH.flipperZoneY },
 ];
+
+/** The initials card's zones, checked before `ZONES` while the card is up (`TouchInput.entryZones`). */
+export const ENTRY_ZONES: ZoneRule[] = entryZones();
+const WITH_ENTRY: ZoneRule[] = [...ENTRY_ZONES, ...ZONES];
 
 /** Which control a touch at table point (x, y) works. y < 0 is the HUD; y > height is below the table. */
 export function zoneAt(x: number, y: number, zones: readonly ZoneRule[] = ZONES): Zone {
@@ -47,6 +70,8 @@ export class TouchInput implements TouchView {
   private taps: Zone[] = [];
   /** Zones touched since the last physics step, so a tap shorter than a frame still counts. */
   private latched = new Set<Zone>();
+  /** The initials card is up: its arrows and OK are zones too (see `ENTRY_ZONES`). */
+  entryZones = false;
 
   constructor(
     target: Window,
@@ -59,7 +84,7 @@ export class TouchInput implements TouchView {
       'pointerdown',
       (e) => {
         const { x, y } = toTable(e.clientX, e.clientY);
-        const zone = zoneAt(x, y);
+        const zone = this.entryZones ? zoneAt(x, y, WITH_ENTRY) : zoneAt(x, y);
         // Desktop keeps the keyboard; a mouse can only click the magic shot.
         if (e.pointerType === 'mouse' && zone !== 'shot') return;
         if (e.pointerType !== 'mouse') this.enabled = true;

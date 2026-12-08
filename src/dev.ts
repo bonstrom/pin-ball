@@ -4,12 +4,26 @@
  * issue adds a setting as one entry at the end. (`?perf=1` is not a dev setting: it lives outside.)
  *
  *   ?level=N (1-6) starts on that level;  &score=N sets the score;  &door=open opens the door;
- *   &magic=full fills the magic meter;  &demo=won|over|transition|paused shows that screen.
+ *   &magic=full fills the magic meter;  &demo=won|over|transition|paused|initials|scores shows that screen.
  */
+import type { Entry } from './high-scores';
 import { togglePause, win } from './game-state';
+import { board } from './score-board';
 import type { World } from './world';
 
 export type DevSetting = (world: World, value: string) => void;
+
+/** `?demo=initials` / `?demo=scores`: the game-over card with the initials entry, or with a full sample table. */
+function showScoreCard(world: World, score: number, sample: boolean): void {
+  world.game.status = 'gameOver';
+  if (world.game.score === 0) world.game.score = score;
+  if (sample) board.table = sampleTable();
+}
+
+function sampleTable(): Entry[] {
+  const initials = ['MIA', 'LEO', 'ZOE', 'AVA', 'MAX', 'ROX', 'JAY', 'KIT', 'BEA', ''];
+  return initials.map((name, i) => ({ initials: name, score: 2_400_000 - i * 210_000 - (i === 9 ? 5 : 0), level: Math.max(0, 5 - Math.floor(i / 2)), won: i === 0 || i === 3, date: '2026-12-08' }));
+}
 
 export const DEV_SETTINGS: Record<string, DevSetting> = {
   level: (world, value) => {
@@ -30,6 +44,8 @@ export const DEV_SETTINGS: Record<string, DevSetting> = {
     if (value === 'won') win(world.game);
     else if (value === 'over') world.game.status = 'gameOver';
     else if (value === 'paused') togglePause(world.game);
+    else if (value === 'initials') showScoreCard(world, 12345, false);
+    else if (value === 'scores') showScoreCard(world, 0, true);
     else if (value === 'transition') world.transition = { toLevel: Math.min(5, world.game.level + 1), untilMs: Infinity };
   },
 };
