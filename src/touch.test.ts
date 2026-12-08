@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BULLET, TABLE, TOUCH } from './config';
-import { TouchInput, zoneAt } from './touch';
+import { TouchInput, ZONES, zoneAt, type ZoneRule } from './touch';
 
 /** A stand-in for `window` that the touch handler can listen on. */
 function touchScreen() {
@@ -83,5 +83,34 @@ describe('touch latch', () => {
     down(left.x, left.y)();
     target.dispatchEvent(new Event('blur'));
     expect(touch.isDown('left')).toBe(false);
+  });
+});
+
+describe('zone list', () => {
+  /** `zoneAt` as it was written before the zone list (issue 0a), for comparison. */
+  function oldZoneAt(x: number, y: number) {
+    if (y < 0) return 'pause';
+    if (Math.hypot(x - BULLET.spawnX, y - BULLET.spawnY) < TOUCH.shotRadius) return 'shot';
+    if (x >= TABLE.laneWallX - 6 && y > TOUCH.plungerZoneY) return 'plunger';
+    if (y > TOUCH.flipperZoneY) return x < TABLE.centerX ? 'left' : 'right';
+    return 'none';
+  }
+
+  it('gives the same zone as before for a grid of points', () => {
+    let points = 0;
+    for (let x = -20; x <= TABLE.width + 20; x += 5) {
+      for (let y = -TABLE.hudHeight; y <= TABLE.height + 120; y += 5) {
+        expect(zoneAt(x, y), `${x},${y}`).toBe(oldZoneAt(x, y));
+        points++;
+      }
+    }
+    expect(points).toBeGreaterThan(20000);
+  });
+
+  it('checks zones in order, first match wins', () => {
+    const corner: ZoneRule = { zone: 'shot', contains: (x, y) => y < 0 && x > 500 };
+    expect(zoneAt(550, -30, [corner, ...ZONES])).toBe('shot');
+    expect(zoneAt(100, -30, [corner, ...ZONES])).toBe('pause');
+    expect(zoneAt(550, -30, [...ZONES, corner])).toBe('pause');
   });
 });

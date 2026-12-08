@@ -1,14 +1,35 @@
 /** Touch controls: screen zones for the flippers, plunger, magic shot and pause. */
 import { BULLET, TABLE, TOUCH } from './config';
 
-export type Zone = 'left' | 'right' | 'plunger' | 'shot' | 'pause' | 'none';
+export type Zone =
+  | 'left'
+  | 'right'
+  | 'plunger'
+  | 'shot'
+  | 'pause'
+  | 'none';
+
+/** A screen zone: the control it works and whether a table point (x, y) is inside it. */
+export interface ZoneRule {
+  zone: Zone;
+  contains(x: number, y: number): boolean;
+}
+
+/**
+ * The zones, checked in order; the first match wins and a touch matching none is `'none'`. A
+ * later issue adds a zone as one entry (e.g. `mute` before `pause`, so the icon in the HUD wins).
+ */
+export const ZONES: ZoneRule[] = [
+  { zone: 'pause', contains: (_, y) => y < 0 },
+  { zone: 'shot', contains: (x, y) => Math.hypot(x - BULLET.spawnX, y - BULLET.spawnY) < TOUCH.shotRadius },
+  { zone: 'plunger', contains: (x, y) => x >= TABLE.laneWallX - 6 && y > TOUCH.plungerZoneY },
+  { zone: 'left', contains: (x, y) => y > TOUCH.flipperZoneY && x < TABLE.centerX },
+  { zone: 'right', contains: (_, y) => y > TOUCH.flipperZoneY },
+];
 
 /** Which control a touch at table point (x, y) works. y < 0 is the HUD; y > height is below the table. */
-export function zoneAt(x: number, y: number): Zone {
-  if (y < 0) return 'pause';
-  if (Math.hypot(x - BULLET.spawnX, y - BULLET.spawnY) < TOUCH.shotRadius) return 'shot';
-  if (x >= TABLE.laneWallX - 6 && y > TOUCH.plungerZoneY) return 'plunger';
-  if (y > TOUCH.flipperZoneY) return x < TABLE.centerX ? 'left' : 'right';
+export function zoneAt(x: number, y: number, zones: readonly ZoneRule[] = ZONES): Zone {
+  for (const rule of zones) if (rule.contains(x, y)) return rule.zone;
   return 'none';
 }
 

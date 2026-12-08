@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Input } from './input';
+import { Input, SHORTCUT_KEYS } from './input';
 
 /** An `Input` listening on a stand-in for `window`. */
 function keyboard() {
@@ -45,5 +45,63 @@ describe('keyboard latch', () => {
     const { input, key } = keyboard();
     key('keydown', 'KeyX');
     expect(input.isDown('KeyX')).toBe(false);
+  });
+});
+
+describe('text entry', () => {
+  it('is off by default: P is a shortcut and other letters are ignored', () => {
+    const { input, key } = keyboard();
+    expect(input.textEntry).toBe(false);
+    key('keydown', 'KeyP');
+    key('keydown', 'KeyA');
+    expect(input.takePress('KeyP')).toBe(true);
+    expect(input.takeTyped()).toEqual([]);
+  });
+
+  it('swallows shortcut letters: they only type', () => {
+    const { input, key } = keyboard();
+    input.textEntry = true;
+    for (const code of ['KeyP', 'KeyM', 'KeyL', 'KeyQ', 'KeyE', 'KeyA']) {
+      key('keydown', code);
+      key('keyup', code);
+    }
+    key('keydown', 'KeyB', true); // auto-repeat does not type again
+    for (const code of SHORTCUT_KEYS) {
+      expect(input.takePress(code), code).toBe(false);
+      expect(input.isDown(code), code).toBe(false);
+    }
+    expect(input.takeTyped()).toEqual(['P', 'M', 'L', 'Q', 'E', 'A']);
+    expect(input.takeTyped()).toEqual([]);
+  });
+
+  it('keeps arrows and Enter working; switching drops pending shortcut presses and letters', () => {
+    const { input, key } = keyboard();
+    key('keydown', 'KeyP');
+    input.textEntry = true;
+    expect(input.takePress('KeyP')).toBe(false);
+    key('keydown', 'ArrowUp');
+    key('keydown', 'Enter');
+    expect(input.takePress('ArrowUp')).toBe(true);
+    expect(input.takePress('Enter')).toBe(true);
+    key('keydown', 'KeyZ');
+    input.textEntry = false;
+    expect(input.takeTyped()).toEqual([]);
+    key('keydown', 'KeyP');
+    expect(input.takePress('KeyP')).toBe(true);
+  });
+
+  it('a new shortcut key is one entry in the list', () => {
+    const { input, key } = keyboard();
+    SHORTCUT_KEYS.push('KeyM');
+    try {
+      key('keydown', 'KeyM');
+      expect(input.takePress('KeyM')).toBe(true);
+      input.textEntry = true;
+      key('keydown', 'KeyM');
+      expect(input.takePress('KeyM')).toBe(false);
+      expect(input.takeTyped()).toEqual(['M']);
+    } finally {
+      SHORTCUT_KEYS.pop();
+    }
   });
 });
