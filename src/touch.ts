@@ -1,4 +1,5 @@
 /** Touch controls: screen zones for the flippers, plunger, magic shot and pause. */
+import { CARD_LAYOUT, inButton, type CardView } from './card-layout';
 import { BULLET, TABLE, TOUCH } from './config';
 import { ENTRY_LAYOUT } from './initials';
 
@@ -11,6 +12,8 @@ export type Zone =
   | `initials${'Up' | 'Down'}${0 | 1 | 2}`
   | 'initialsOk'
   | 'mute'
+  | `pick${'Easy' | 'Normal' | 'Hard'}`
+  | `tab${'Easy' | 'Normal' | 'Hard'}`
   | 'none';
 
 /** A screen zone: the control it works and whether a table point (x, y) is inside it. */
@@ -53,6 +56,31 @@ export const ZONES: ZoneRule[] = [
 export const ENTRY_ZONES: ZoneRule[] = entryZones();
 const WITH_ENTRY: ZoneRule[] = [...ENTRY_ZONES, ...ZONES];
 
+/** Issue 2b: the difficulty picker's three buttons and the high-score tabs, Easy first. */
+export const PICK_ZONES = ['pickEasy', 'pickNormal', 'pickHard'] as const;
+export const TAB_ZONES = ['tabEasy', 'tabNormal', 'tabHard'] as const;
+
+function rowZones(zones: readonly Zone[], y: number, size: { w: number; h: number }): ZoneRule[] {
+  return zones.map((zone, i) => ({ zone, contains: (x: number, ty: number) => inButton(x, ty, i, y, size) }));
+}
+
+/**
+ * The start and end cards' buttons (issue 2b), checked before everything else while that card is
+ * up (`TouchInput.card`): the picker on the start card; the tabs during the initials entry; tabs
+ * and picker once the entry is done. They lie in the middle of the table, clear of every other zone.
+ */
+export const CARD_ZONES: Record<CardView, ZoneRule[]> = {
+  title: rowZones(PICK_ZONES, CARD_LAYOUT.title.pickY, CARD_LAYOUT.pick),
+  entering: rowZones(TAB_ZONES, CARD_LAYOUT.entering.tabY, CARD_LAYOUT.tab),
+  shown: [...rowZones(TAB_ZONES, CARD_LAYOUT.shown.tabY, CARD_LAYOUT.tab), ...rowZones(PICK_ZONES, CARD_LAYOUT.shown.pickY, CARD_LAYOUT.pick)],
+};
+const WITH_CARD: Record<CardView, ZoneRule[]> = {
+  title: [...CARD_ZONES.title, ...ZONES],
+  entering: [...CARD_ZONES.entering, ...WITH_ENTRY],
+  shown: [...CARD_ZONES.shown, ...ZONES],
+};
+const isCardZone = (zone: Zone) => zone.startsWith('pick') || zone.startsWith('tab');
+
 /** Which control a touch at table point (x, y) works. y < 0 is the HUD; y > height is below the table. */
 export function zoneAt(x: number, y: number, zones: readonly ZoneRule[] = ZONES): Zone {
   for (const rule of zones) if (rule.contains(x, y)) return rule.zone;
@@ -75,6 +103,8 @@ export class TouchInput implements TouchView {
   private latched = new Set<Zone>();
   /** The initials card is up: its arrows and OK are zones too (see `ENTRY_ZONES`). */
   entryZones = false;
+  /** A start or end card with buttons is up (issue 2b): its buttons are zones too (see `CARD_ZONES`). */
+  card: CardView | null = null;
 
   constructor(
     target: Window,
@@ -87,9 +117,9 @@ export class TouchInput implements TouchView {
       'pointerdown',
       (e) => {
         const { x, y } = toTable(e.clientX, e.clientY);
-        const zone = this.entryZones ? zoneAt(x, y, WITH_ENTRY) : zoneAt(x, y);
-        // Desktop keeps the keyboard; a mouse can only click the magic shot and the mute icon.
-        if (e.pointerType === 'mouse' && zone !== 'shot' && zone !== 'mute') return;
+        const zone = this.card ? zoneAt(x, y, WITH_CARD[this.card]) : this.entryZones ? zoneAt(x, y, WITH_ENTRY) : zoneAt(x, y);
+        // Desktop keeps the keyboard; a mouse can only click the magic shot, the mute icon and the cards' buttons.
+        if (e.pointerType === 'mouse' && zone !== 'shot' && zone !== 'mute' && !isCardZone(zone)) return;
         if (e.pointerType !== 'mouse') this.enabled = true;
         e.preventDefault();
         onFirstTouch();

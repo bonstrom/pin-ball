@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCharge } from './charge';
 import { BALLS_PER_GAME } from './config';
 import { addScore, advanceLevel, createGameState, drain, launch, restart, togglePause, win } from './game-state';
-import { FINAL_LEVEL, LEVELS } from './levels';
+import { FINAL_LEVEL, LEVELS, targetFor } from './levels';
 import { award, createTargetBank, hitTarget } from './scoring';
 
 describe('levels', () => {
@@ -17,7 +17,7 @@ describe('levels', () => {
     ]);
     LEVELS.forEach((l, i) => {
       expect(l.multiplier).toBe(i + 1);
-      if (i > 0) expect(l.target).toBeGreaterThan(LEVELS[i - 1]!.target);
+      if (i > 0) expect(targetFor(l, 'normal')).toBeGreaterThan(targetFor(LEVELS[i - 1]!, 'normal'));
       expect(l.final).toBe(i === FINAL_LEVEL);
     });
   });
@@ -32,7 +32,7 @@ describe('levels', () => {
 
   it('opens the door exactly when the level target is reached, once', () => {
     const s = createGameState();
-    const target = LEVELS[0]!.target;
+    const target = targetFor(LEVELS[0]!, 'normal');
     expect(addScore(s, target - 1).doorOpened).toBe(false);
     expect(s.doorOpen).toBe(false);
     expect(addScore(s, 1).doorOpened).toBe(true);
@@ -46,21 +46,21 @@ describe('levels', () => {
     launch(s);
     drain(s);
     launch(s);
-    addScore(s, LEVELS[0]!.target);
+    addScore(s, targetFor(LEVELS[0]!, 'normal'));
     expect(advanceLevel(s)).toBe(true);
     expect(s).toMatchObject({
       level: 1,
       levelScore: 0,
       doorOpen: false,
       status: 'ready',
-      score: LEVELS[0]!.target,
-      highScore: LEVELS[0]!.target,
+      score: targetFor(LEVELS[0]!, 'normal'),
+      highScore: targetFor(LEVELS[0]!, 'normal'),
       ballsLeft: BALLS_PER_GAME,
     });
     // Level 2 doubles, so the same base points count twice towards the new target.
     addScore(s, 10);
     expect(s.levelScore).toBe(20);
-    expect(s.score).toBe(LEVELS[0]!.target + 20);
+    expect(s.score).toBe(targetFor(LEVELS[0]!, 'normal') + 20);
   });
 
   it('advanceLevel does nothing on the final level', () => {
@@ -125,15 +125,45 @@ describe('levels', () => {
     award(ctx, 'bullet', 'bumper');
     expect(ctx.charge.value).toBe(300);
     expect(ctx.game.score).toBe(600);
-    ctx.game.levelScore = LEVELS[2]!.target - 1;
+    ctx.game.levelScore = targetFor(LEVELS[2]!, 'normal') - 1;
     expect(award(ctx, 'bullet', 'slingshot').doorOpened).toBe(true);
   });
 
   it('a target bank reports when its hits open the door', () => {
     const ctx = { game: createGameState(), charge: createCharge(100000) };
-    ctx.game.levelScore = LEVELS[0]!.target - 1000;
+    ctx.game.levelScore = targetFor(LEVELS[0]!, 'normal') - 1000;
     const bank = createTargetBank(1);
     // Target 250 alone falls short; the bank bonus that follows opens the door.
     expect(hitTarget(ctx, bank, 'ball', 0)).toEqual({ scored: true, completed: true, doorOpened: true });
+  });
+});
+
+describe('targets per difficulty (issue 2b)', () => {
+  it("Easy is exactly the game's original targets (commit e5d8377)", () => {
+    expect(LEVELS.map((l) => targetFor(l, 'easy'))).toEqual([5000, 12000, 21000, 32000, 45000, 60000]);
+  });
+
+  it('until issue 5a: Normal is the same as Easy and Hard is 1.3× Easy rounded to 1000', () => {
+    for (const l of LEVELS) {
+      expect(targetFor(l, 'normal')).toBe(targetFor(l, 'easy'));
+      expect(targetFor(l, 'hard')).toBe(Math.round((targetFor(l, 'easy') * 1.3) / 1000) * 1000);
+    }
+  });
+
+  it.each(['easy', 'normal', 'hard'] as const)('rises level by level on %s', (d) => {
+    LEVELS.forEach((l, i) => {
+      if (i > 0) expect(targetFor(l, d)).toBeGreaterThan(targetFor(LEVELS[i - 1]!, d));
+    });
+  });
+
+  it('is easy ≤ normal ≤ hard on each level', () => {
+    for (const l of LEVELS) {
+      expect(targetFor(l, 'easy')).toBeLessThanOrEqual(targetFor(l, 'normal'));
+      expect(targetFor(l, 'normal')).toBeLessThanOrEqual(targetFor(l, 'hard'));
+    }
+  });
+
+  it("targetFor reads the level's target for that difficulty", () => {
+    expect(targetFor({ targets: { easy: 1, normal: 2, hard: 3 } }, 'hard')).toBe(3);
   });
 });

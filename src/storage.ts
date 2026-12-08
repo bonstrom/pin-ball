@@ -3,17 +3,20 @@
  * still works without it, so every access is wrapped. Later issues add their keys to `KEYS`.
  */
 
-import { insert, parse, serialize, type Entry } from './high-scores';
+import { parseDifficulty, type Difficulty } from './difficulty';
+import { insert, parseTables, serializeTables, type ScoreTables } from './high-scores';
 
 export const KEYS = {
   /** The best score, as a number string. */
   highScore: 'pinball.highScore',
-  /** The top-10 table, as JSON. */
+  /** The top-10 tables, one per difficulty, as JSON `{ easy, normal, hard }` (a single array before issue 2b). */
   highScores: 'pinball.highScores',
   /** The initials last used, e.g. `ABC`. */
   initials: 'pinball.initials',
   /** '1' when all sound is muted. */
   muted: 'pinball.muted',
+  /** The difficulty last picked: `easy`, `normal` or `hard`. */
+  difficulty: 'pinball.difficulty',
 } as const;
 
 /** The stored string, or null when missing or storage is unavailable. */
@@ -33,6 +36,7 @@ export function save(key: string, value: string): void {
   }
 }
 
+/** The best score from before the top-10 tables. Only read, by the migration in `loadHighScores`. */
 export function loadHighScore(): number {
   return Number(load(KEYS.highScore)) || 0;
 }
@@ -41,24 +45,35 @@ export function saveHighScore(score: number): void {
   save(KEYS.highScore, String(score));
 }
 
-export function saveHighScores(table: readonly Entry[]): void {
-  save(KEYS.highScores, serialize(table));
+export function saveHighScores(tables: ScoreTables): void {
+  save(KEYS.highScores, serializeTables(tables));
 }
 
 /**
- * The stored top-10 table. When there is none yet, the old single high score becomes one entry
- * without initials, and the table is stored at once so the carry-over happens only once.
+ * The stored top-10 tables, one per difficulty. Migration, run until the three tables are stored
+ * and never again: issue 1e's single table moves to Normal; when no scores are stored at all, the
+ * old single best score (`pinball.highScore`) becomes one Normal entry without initials. The
+ * result is stored at once in the new format (even when empty), so the migration runs exactly once.
+ * Normal, because until issue 5a Normal has the targets those scores were made on.
  */
-export function loadHighScores(): Entry[] {
-  const table = parse(load(KEYS.highScores));
-  if (table.length === 0) {
+export function loadHighScores(): ScoreTables {
+  const { tables, format } = parseTables(load(KEYS.highScores));
+  if (format === 'tables') return tables;
+  if (tables.normal.length === 0) {
     const old = loadHighScore();
-    if (old > 0) {
-      insert(table, { initials: '', score: old, level: 0, won: false, date: '' });
-      saveHighScores(table);
-    }
+    if (old > 0) insert(tables.normal, { initials: '', score: old, level: 0, won: false, date: '' });
   }
-  return table;
+  saveHighScores(tables);
+  return tables;
+}
+
+/** The difficulty last picked; Normal the first time or for anything unknown. */
+export function loadDifficulty(): Difficulty {
+  return parseDifficulty(load(KEYS.difficulty));
+}
+
+export function saveDifficulty(difficulty: Difficulty): void {
+  save(KEYS.difficulty, difficulty);
 }
 
 /** The initials last used, or null. */

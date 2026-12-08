@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyDevSettings, DEV_SETTINGS } from './dev';
-import { LEVELS } from './levels';
+import { LEVELS, targetFor } from './levels';
 import { World } from './world';
 
 describe('dev settings', () => {
@@ -10,7 +10,7 @@ describe('dev settings', () => {
     // Level first, so the door opens on level 3 and the score is kept.
     expect(world.game.level).toBe(2);
     expect(world.game.score).toBe(500);
-    expect(world.game.levelScore).toBe(LEVELS[2]!.target);
+    expect(world.game.levelScore).toBe(targetFor(LEVELS[2]!, 'normal'));
     expect(world.doorPassable).toBe(true);
     expect(world.charge.value).toBe(world.charge.threshold);
   });
@@ -25,6 +25,17 @@ describe('dev settings', () => {
     applyDevSettings(world, '?demo=transition&level=0');
     expect(world.game.level).toBe(0);
     expect(world.transition).toMatchObject({ toLevel: 1 });
+  });
+
+  it('?difficulty= plays on that difficulty; any setting reports that it applied (it skips the start card)', () => {
+    const world = new World();
+    expect(applyDevSettings(world, '?difficulty=hard')).toBe(true);
+    expect(world.game.difficulty).toBe('hard');
+    world.forceDoorOpen();
+    expect(world.game.levelScore).toBe(7000);
+    expect(applyDevSettings(new World(), '?nothing=1')).toBe(false);
+    applyDevSettings(world, '?difficulty=bogus');
+    expect(world.game.difficulty).toBe('normal');
   });
 
   it('takes a table, so an issue adds a setting as one entry', () => {

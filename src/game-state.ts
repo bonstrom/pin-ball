@@ -1,5 +1,6 @@
 import { BALLS_PER_GAME } from './config';
-import { FINAL_LEVEL, LEVELS } from './levels';
+import { DEFAULT_DIFFICULTY, type Difficulty } from './difficulty';
+import { FINAL_LEVEL, LEVELS, targetFor } from './levels';
 
 export type Status = 'ready' | 'playing' | 'paused' | 'gameOver' | 'won';
 
@@ -20,9 +21,12 @@ export interface GameState {
   levelScore: number;
   /** The level target is reached: the door is open (or, on the final level, the final target is up). */
   doorOpen: boolean;
+  /** Picked before the game (issue 2b); it sets the level targets and which high-score table counts. */
+  difficulty: Difficulty;
 }
 
-export function createGameState(highScore = 0): GameState {
+/** `highScore` is the best score of `difficulty`'s table (the HUD's BEST). */
+export function createGameState(highScore = 0, difficulty: Difficulty = DEFAULT_DIFFICULTY): GameState {
   return {
     status: 'ready',
     resumeStatus: 'ready',
@@ -33,7 +37,26 @@ export function createGameState(highScore = 0): GameState {
     level: 0,
     levelScore: 0,
     doorOpen: false,
+    difficulty,
   };
+}
+
+/** The level points that open the current level's door (or summon the final star). */
+export function currentTarget(state: Pick<GameState, 'level' | 'difficulty'>): number {
+  return targetFor(LEVELS[state.level]!, state.difficulty);
+}
+
+/**
+ * Changes the difficulty of a game that has not started yet (the start card): status `ready` on
+ * level 1 with no score and every ball. Takes the new table's best score as the high score.
+ * Returns false and changes nothing once the game is under way.
+ */
+export function setDifficulty(state: GameState, difficulty: Difficulty, highScore: number): boolean {
+  const fresh = state.status === 'ready' && state.level === 0 && state.score === 0 && state.ballsLeft === BALLS_PER_GAME;
+  if (!fresh) return false;
+  state.difficulty = difficulty;
+  state.highScore = state.bestBefore = highScore;
+  return true;
 }
 
 const isOver = (state: GameState) => state.status === 'gameOver' || state.status === 'won';
@@ -56,11 +79,10 @@ export function addScore(state: GameState, basePoints: number): ScoreResult {
  */
 export function addPoints(state: GameState, points: number): ScoreResult {
   if (isOver(state)) return { points: 0, doorOpened: false };
-  const level = LEVELS[state.level]!;
   state.score += points;
   state.levelScore += points;
   if (state.score > state.highScore) state.highScore = state.score;
-  const doorOpened = !state.doorOpen && state.levelScore >= level.target;
+  const doorOpened = !state.doorOpen && state.levelScore >= currentTarget(state);
   if (doorOpened) state.doorOpen = true;
   return { points, doorOpened };
 }
@@ -110,9 +132,12 @@ export function togglePause(state: GameState): void {
   }
 }
 
-/** Starts a new game at level 1 after game over or a win, keeping the high score. */
-export function restart(state: GameState): boolean {
+/**
+ * Starts a new game at level 1 after game over or a win. Keeps the difficulty and the high score
+ * unless new ones are passed (a new difficulty comes with its own table's best score).
+ */
+export function restart(state: GameState, difficulty: Difficulty = state.difficulty, highScore = state.highScore): boolean {
   if (!isOver(state)) return false;
-  Object.assign(state, createGameState(state.highScore));
+  Object.assign(state, createGameState(highScore, difficulty));
   return true;
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BULLET, TABLE, TOUCH } from './config';
 import { ENTRY_LAYOUT } from './initials';
-import { ENTRY_ZONES, TouchInput, ZONES, zoneAt, type ZoneRule } from './touch';
+import { buttonX, CARD_LAYOUT, type CardView } from './card-layout';
+import { CARD_ZONES, ENTRY_ZONES, PICK_ZONES, TAB_ZONES, TouchInput, ZONES, zoneAt, type ZoneRule } from './touch';
 
 /** A stand-in for `window` that the touch handler can listen on. */
 function touchScreen() {
@@ -166,5 +167,64 @@ describe('initials entry zones', () => {
     down(L.columnX(1), L.downY)();
     down(L.ok.x, L.ok.y)();
     expect(touch.takeTaps()).toEqual(['initialsDown1', 'initialsOk']);
+  });
+});
+
+describe('difficulty picker and high-score tab zones (issue 2b)', () => {
+  const C = CARD_LAYOUT;
+  const list = (view: CardView) => [...CARD_ZONES[view], ...(view === 'entering' ? ENTRY_ZONES : []), ...ZONES];
+
+  it('puts the three picker buttons on the start card, Easy to Hard, left to right', () => {
+    PICK_ZONES.forEach((zone, i) => {
+      expect(zoneAt(buttonX(i), C.title.pickY, list('title'))).toBe(zone);
+      expect(zoneAt(buttonX(i) + C.pick.w / 2, C.title.pickY - C.pick.h / 2, list('title'))).toBe(zone);
+    });
+    // Between the rows and above them is the card: a tap there starts the game.
+    expect(zoneAt(TABLE.centerX, C.title.pickY - 60, list('title'))).toBe('none');
+  });
+
+  it('puts the three tabs under OK while entering, and tabs and picker on the finished card', () => {
+    TAB_ZONES.forEach((zone, i) => {
+      expect(zoneAt(buttonX(i), C.entering.tabY, list('entering'))).toBe(zone);
+      expect(zoneAt(buttonX(i), C.shown.tabY, list('shown'))).toBe(zone);
+      expect(zoneAt(buttonX(i), C.shown.pickY, list('shown'))).toBe(PICK_ZONES[i]);
+    });
+    expect(CARD_ZONES.entering).toHaveLength(3);
+    expect(CARD_ZONES.shown).toHaveLength(6);
+  });
+
+  it('keeps every card zone clear of the other zones active with it and of the flipper zone', () => {
+    for (const view of ['title', 'entering', 'shown'] as const) {
+      for (let x = 0; x <= TABLE.width; x += 4) {
+        for (let y = -TABLE.hudHeight; y <= TABLE.height; y += 4) {
+          if (!CARD_ZONES[view].some((z) => z.contains(x, y))) continue;
+          // The entry's arrows and OK are zones only on the entering card.
+          expect(zoneAt(x, y, view === 'entering' ? [...ENTRY_ZONES, ...ZONES] : ZONES), `${view} ${x},${y}`).toBe('none');
+          expect(y).toBeLessThan(TOUCH.flipperZoneY);
+        }
+      }
+    }
+  });
+
+  it('reports taps on the buttons only while a card is up, also from a mouse', () => {
+    const { touch, down, target } = touchScreen();
+    down(buttonX(2), C.title.pickY)();
+    expect(touch.takeTaps()).toEqual(['none']);
+    touch.card = 'title';
+    down(buttonX(2), C.title.pickY)();
+    expect(touch.takeTaps()).toEqual(['pickHard']);
+    touch.card = 'entering';
+    touch.entryZones = true;
+    down(buttonX(0), C.entering.tabY)();
+    down(ENTRY_LAYOUT.ok.x, ENTRY_LAYOUT.ok.y)();
+    expect(touch.takeTaps()).toEqual(['tabEasy', 'initialsOk']);
+    touch.card = 'shown';
+    touch.entryZones = false;
+    target.dispatchEvent(Object.assign(new Event('pointerdown', { cancelable: true }), { clientX: buttonX(1), clientY: C.shown.tabY, pointerId: 99, pointerType: 'mouse' }));
+    target.dispatchEvent(Object.assign(new Event('pointerdown', { cancelable: true }), { clientX: 300, clientY: 400, pointerId: 98, pointerType: 'mouse' }));
+    expect(touch.takeTaps()).toEqual(['tabNormal']);
+    touch.card = null;
+    down(buttonX(1), C.shown.pickY)();
+    expect(touch.takeTaps()).toEqual(['none']);
   });
 });

@@ -2,8 +2,9 @@
 import Matter from 'matter-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CHARGE_THRESHOLD, PERF, TABLE, TOUCH } from './config';
-import { win } from './game-state';
-import { FINAL_LEVEL, LEVELS } from './levels';
+import { DIFFICULTIES, DIFFICULTY_IDS, infoOf } from './difficulty';
+import { setDifficulty, win } from './game-state';
+import { FINAL_LEVEL, LEVELS, targetFor } from './levels';
 import type { DrawFrame, Rect } from './render/hooks';
 import type { TouchView } from './touch';
 import { NO_CONTROLS, World } from './world';
@@ -308,5 +309,86 @@ describe('renderer', () => {
       }
     }
     board.phase = 'idle';
+  });
+
+  describe('issue 2b: difficulty', () => {
+    /** A renderer whose frame context records the text it draws. */
+    async function recording() {
+      const { createRenderer } = await import('./render');
+      const texts: string[] = [];
+      const store: Record<string | symbol, unknown> = {};
+      const ctx = new Proxy(store, {
+        get: (target, prop) =>
+          prop in target
+            ? target[prop]
+            : (...args: unknown[]) => {
+                calls++;
+                if (prop === 'fillText') texts.push(String(args[0]));
+                return { addColorStop: () => undefined };
+              },
+        set: (target, prop, value) => {
+          target[prop] = value;
+          return true;
+        },
+      });
+      const canvas = { width: 0, height: 0, style: {}, getContext: () => ctx };
+      return { draw: createRenderer(canvas as unknown as HTMLCanvasElement), texts };
+    }
+    const touch: TouchView = { enabled: true, isDown: () => false };
+
+    it('draws the start card with each choice, and the HUD tag of the difficulty', async () => {
+      const { board } = await import('./score-board');
+      const { draw, texts } = await recording();
+      for (const d of DIFFICULTY_IDS) {
+        for (const view of [touch, undefined]) {
+          board.showTitle();
+          board.choice = d;
+          const world = new World();
+          setDifficulty(world.game, d, 0);
+          texts.length = 0;
+          draws(draw, world, 1, view);
+          expect(texts).toContain('Pony Pinball');
+          expect(texts).toContain(view ? 'Tap to start' : 'Press Enter to start');
+          expect(texts).toContain(`First door at ${targetFor(LEVELS[0]!, d).toLocaleString('en-US')} points  ·  the star at ${targetFor(LEVELS[FINAL_LEVEL]!, d).toLocaleString('en-US')}`);
+          // The HUD tag: the letter and the name.
+          expect(texts).toContain(infoOf(d).tag);
+          expect(texts).toContain(infoOf(d).label.toUpperCase());
+        }
+      }
+      board.phase = 'idle';
+    });
+
+    it('draws the end cards with tabs (0 and 10 entries, each tab active) and the picker once the entry is done', async () => {
+      const { board } = await import('./score-board');
+      const { draw, texts } = await recording();
+      const sample = Array.from({ length: 10 }, (_, i) => ({ initials: 'AB', score: 1000 - i, level: i % 6, won: i === 0, date: 'd' }));
+      for (const tab of DIFFICULTY_IDS) {
+        for (const table of [[], sample]) {
+          for (const phase of ['entering', 'saved', 'shown'] as const) {
+            for (const status of ['gameOver', 'won'] as const) {
+              const world = new World();
+              setDifficulty(world.game, 'hard', 0);
+              world.game.status = status;
+              world.game.score = 5000;
+              board.tables = { easy: [...table], normal: [...table], hard: [...table] };
+              board.difficulty = 'hard';
+              board.tab = tab;
+              board.choice = 'easy';
+              board.phase = phase;
+              board.rank = phase === 'saved' ? 0 : -1;
+              texts.length = 0;
+              draws(draw, world, 1, touch);
+              for (const { label } of DIFFICULTIES) expect(texts.filter((t) => t === label).length, `${phase} ${tab}`).toBe(phase === 'entering' ? 1 : 2);
+              expect(texts.includes('NEXT GAME')).toBe(phase !== 'entering');
+              const empty = table.length === 0 && !(phase === 'entering' && tab === 'hard');
+              expect(texts.includes('No scores yet')).toBe(empty);
+              // While entering, the played tab shows the entry being typed in its row.
+              if (table.length > 0) expect(texts).toContain('1,000');
+            }
+          }
+        }
+      }
+      board.phase = 'idle';
+    });
   });
 });

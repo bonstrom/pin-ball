@@ -6,7 +6,8 @@ import { BALL_SAVE_MS, BULLET, CHARGE_THRESHOLD, KICK, PHYSICS, PLUNGER, TABLE }
 import type { Feature, HitHandler } from './features';
 import { FEATURES } from './features/index';
 import { createFlipper, updateFlipper, type Flipper } from './flippers';
-import { advanceLevel, createGameState, drain, launch, restart, saveBall, win, type GameState, type ScoreResult } from './game-state';
+import { advanceLevel, createGameState, currentTarget, drain, launch, restart, saveBall, win, type GameState, type ScoreResult } from './game-state';
+import type { Difficulty } from './difficulty';
 import { LAYOUTS } from './layouts';
 import { FINAL_LEVEL, LEVELS } from './levels';
 import {
@@ -381,8 +382,9 @@ export class World {
 
   // ---------- game flow ----------
 
-  restart(): void {
-    if (!restart(this.game)) return;
+  /** A new game after game over or a win; a new difficulty comes with its table's best score (issue 2b). */
+  restart(difficulty?: Difficulty, highScore?: number): void {
+    if (!restart(this.game, difficulty, highScore)) return;
     this.buildLevel();
   }
 
@@ -398,7 +400,7 @@ export class World {
   /** Dev/test shortcut: reach the current level's target right away. */
   forceDoorOpen(): void {
     if (this.game.doorOpen) return;
-    this.game.levelScore = Math.max(this.game.levelScore, LEVELS[this.game.level]!.target);
+    this.game.levelScore = Math.max(this.game.levelScore, currentTarget(this.game));
     this.game.doorOpen = true;
     this.openDoor();
   }

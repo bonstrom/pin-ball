@@ -6,11 +6,20 @@
 export const SHORTCUT_KEYS: string[] = [
   'KeyP',
   'KeyM',
+  'KeyQ',
+  'KeyE',
+  'Digit1',
+  'Digit2',
+  'Digit3',
+  'Tab',
+  'ShiftTab',
 ];
 
 const PLAY_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space', 'Enter', 'Backspace'];
 const isGameKey = (code: string) => PLAY_KEYS.includes(code) || SHORTCUT_KEYS.includes(code);
 const isLetter = (code: string) => /^Key[A-Z]$/.test(code);
+/** Shift+Tab is reported as its own code, `ShiftTab` (issue 2b: tabs backwards). */
+const codeOf = (e: KeyboardEvent) => (e.code === 'Tab' && e.shiftKey ? 'ShiftTab' : e.code);
 
 export class Input {
   private held = new Set<string>();
@@ -30,16 +39,18 @@ export class Input {
         if (!e.repeat) this.typed.push(e.code.slice(3));
         return;
       }
-      if (!isGameKey(e.code)) return;
+      const code = codeOf(e);
+      if (!isGameKey(code)) return;
       e.preventDefault();
-      if (!e.repeat) this.pressed.add(e.code);
-      this.held.add(e.code);
-      this.latched.add(e.code);
+      if (!e.repeat) this.pressed.add(code);
+      this.held.add(code);
+      this.latched.add(code);
     });
     target.addEventListener('keyup', (e) => {
       if (!isGameKey(e.code)) return;
       e.preventDefault();
       this.held.delete(e.code);
+      if (e.code === 'Tab') this.held.delete('ShiftTab');
     });
     // Key-up events are lost when the window loses focus.
     target.addEventListener('blur', () => {

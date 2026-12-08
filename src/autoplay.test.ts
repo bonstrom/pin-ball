@@ -7,12 +7,15 @@
 import { it } from 'vitest';
 import type { Feature } from './features';
 import { FEATURES } from './features/index';
-import { LEVELS } from './levels';
+import { parseDifficulty } from './difficulty';
+import { LEVELS, targetFor } from './levels';
 import { NO_CONTROLS, World, type Controls } from './world';
 
 const FPS = 60;
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const MINUTES = Number(env.MINUTES ?? 6);
+/** `DIFFICULTY=easy|normal|hard` (issue 2b): whose targets the report measures against. Default normal. */
+const DIFFICULTY = parseDifficulty(env.DIFFICULTY);
 
 /** A simple bot: flips the near flipper as the ball arrives, launches with a random pull. */
 function bot(world: World, state: { hold: number; side: 'left' | 'right' | null; pull: number; cool?: number }, rnd: () => number): Controls {
@@ -58,7 +61,7 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
     let ramps = 0;
     let points = 0;
     const frames = MINUTES * 60 * FPS;
-    const target = LEVELS[level]!.target;
+    const target = targetFor(LEVELS[level]!, DIFFICULTY);
     for (let i = 0; i < frames; i++) {
       // Keep the door shut and the game going: the level points are held at 0 (and counted
       // here), so the door never opens and the bot stays on this level for the whole run.
@@ -144,4 +147,5 @@ const COLUMNS: { title: string; value: (run: Run) => string }[] = [
   { title: 'toys/min(spin,saucer,mover)', value: (r) =>
       ['spinnerStart', 'saucer', 'mover'].map((k) => (((r.toys.shots[k] ?? 0) * 60 * FPS) / Math.max(1, r.toys.frames)).toFixed(1)).join('/') },
   { title: 'mins-on-level', value: (r) => (r.toys.frames / 60 / FPS).toFixed(1) },
+  { title: `target(${DIFFICULTY})`, value: (r) => String(r.target) },
 ];
