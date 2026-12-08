@@ -1,4 +1,5 @@
 /** Smoke test: the renderer draws every level and screen without throwing (on a stub canvas). */
+import Matter from 'matter-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CHARGE_THRESHOLD, PERF, TABLE, TOUCH } from './config';
 import { win } from './game-state';
@@ -192,6 +193,31 @@ describe('renderer', () => {
     }
     expect(world.shots.ramp).toEqual({ 'left-ramp': 1 });
     draws(draw, world, 3);
+  });
+
+  it.each(LEVELS.map((l, i) => [i, l.pony]))('draws level %i (%s) with a ball riding each of its rails (issue 2a)', async (level) => {
+    const { rampsOf } = await import('./ramps');
+    const { unit } = await import('./ramp-geometry');
+    const draw = await renderer();
+    const world = new World();
+    world.jumpToLevel(level as number);
+    world.game.status = 'playing';
+    const ramps = rampsOf(world);
+    expect(ramps.length).toBeGreaterThan(0);
+    // One ball per ramp, each sent into its mouth fast enough to go up.
+    const balls = ramps.map(({ spec }, i) => {
+      const d = unit(spec.entry.direction);
+      const at = { x: (spec.entry.a.x + spec.entry.b.x) / 2 - d.x * 30, y: (spec.entry.a.y + spec.entry.b.y) / 2 - d.y * 30 };
+      const velocity = { x: d.x * 20, y: d.y * 20 };
+      if (i > 0) return world.addBall(at, velocity);
+      const first = world.balls[0]!;
+      Matter.Body.setPosition(first.body, at);
+      Matter.Body.setVelocity(first.body, velocity);
+      return first;
+    });
+    for (let i = 0; i < 20 && balls.some((b) => b.layer === 'lower'); i++) world.step(NO_CONTROLS);
+    for (const b of balls) expect(b.layer).toBe('upper');
+    draws(draw, world, 10);
   });
 
   it('draws Cider with a ball held in the saucer, a spinning spinner and the moving target (issue 1b)', async () => {

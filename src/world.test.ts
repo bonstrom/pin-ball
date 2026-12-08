@@ -53,6 +53,12 @@ describe('world', () => {
       let settled = false;
       for (let i = 0; i < 60 * 60 && !settled; i++) {
         run(world, 1);
+        // A drain with a ball bonus parks the ball off the table while the count-up holds the
+        // serve (issue 1d): that drain is the end of this launch.
+        if (world.game.ballsLeft < 3) {
+          settled = true;
+          break;
+        }
         const { x, y } = world.ball.position;
         expect(x, `pull ${pull}`).toBeGreaterThan(TABLE.left - 5);
         expect(x, `pull ${pull}`).toBeLessThan(TABLE.right + 5);
@@ -577,8 +583,9 @@ describe('world', () => {
       expect(LEVELS[0]!.pony).toBe('Buttercup');
       const { events, each } = recordEvents(world);
       run(world, 30);
-      // 35 frames of pull reaches lane 0, the first ball's lit lane (see the sweep in skill-shot.test.ts).
-      run(world, 35, { down: true });
+      // A full pull rides the dome down the orbit lane, lane 0, the first ball's lit lane (see the
+      // sweep in skill-shot.test.ts; issue 2a moved the lanes).
+      run(world, 45, { down: true });
       run(world, 60 * 6, {}, each);
       expect(world.shots.skillShot?.['']).toBe(1);
       expect(events).toContain('skillShot');

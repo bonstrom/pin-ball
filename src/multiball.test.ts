@@ -476,6 +476,8 @@ describe('multiball in the world', () => {
         const field = onTable.filter((b) => b.state === 'live' && inPlayfield(b));
         for (let i = 0; i < field.length; i++) {
           for (let j = i + 1; j < field.length; j++) {
+            // A ball on a rail passes over one on the playfield (issue 2a put rails on every table).
+            if (field[i]!.layer !== field[j]!.layer) continue;
             const pi = field[i]!.body.position;
             const pj = field[j]!.body.position;
             minGap = Math.min(minGap, Math.hypot(pi.x - pj.x, pi.y - pj.y));

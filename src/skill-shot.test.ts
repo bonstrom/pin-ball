@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PHYSICS, PLUNGER, SKILL_SHOT, TABLE } from './config';
 import type { Feature } from './features';
+import { FEATURES } from './features/index';
 import { LEVELS } from './levels';
 import { closeSkillShot, hitLane, isOpen, litLane, offerSkillShot, updateSkillShot } from './skill-shot';
 import { NO_CONTROLS, World } from './world';
@@ -81,7 +82,8 @@ function lanesReached(level: number, pull: number): Set<number> {
       if (world.time - launchedAt <= SKILL_SHOT.windowMs) hits.add(Number(id));
     },
   };
-  const world = new World(0, [probe]);
+  // The real table, toys and ramp mouths included (issue 2a).
+  const world = new World(0, [...FEATURES, probe]);
   world.jumpToLevel(level);
   for (let i = 0; i < 30; i++) world.step(NO_CONTROLS);
   for (let i = 0; i < pull; i++) world.step({ ...NO_CONTROLS, down: true });
@@ -93,6 +95,23 @@ function lanesReached(level: number, pull: number): Set<number> {
   }
   return hits;
 }
+
+/** The longest run of consecutive pulls in `pulls` (sorted). */
+function widest(pulls: number[]): number {
+  let best = 0;
+  let run = 0;
+  pulls.forEach((p, i) => {
+    run = i > 0 && pulls[i - 1] === p - 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  return best;
+}
+
+/**
+ * Issue 2a: a skill shot is a matter of skill. Every table has at least two lanes, and each lane
+ * is reached by a band of at least this many consecutive frames of pull.
+ */
+const MIN_BAND = 6;
 
 /** Groups the pulls that reach `lane` into bands like "12-20, 31". */
 function bands(pulls: number[]): string {
@@ -107,26 +126,29 @@ function bands(pulls: number[]): string {
 }
 
 describe('skill shot reach (plunger power sweep)', () => {
-  it('on every table some plunger power reaches the lit lane and some misses it', () => {
+  it('on every table each lane is reached by a wide band of plunger pulls and missed by others', () => {
     const report: string[] = [`pull frames 1..${FULL} (${FULL} = full power)`];
     const unreachable: string[] = [];
+    const narrow: string[] = [];
     LEVELS.forEach((level, index) => {
       const reached: Set<number>[] = [];
       for (let pull = 1; pull <= FULL; pull++) reached.push(lanesReached(index, pull));
       const lanes = new World(0, []);
       lanes.jumpToLevel(index);
       const count = lanes.table.rollovers.length;
+      expect(count, `${level.pony}: lanes`).toBeGreaterThanOrEqual(2);
       for (let lane = 0; lane < count; lane++) {
         const pulls = reached.flatMap((set, i) => (set.has(lane) ? [i + 1] : []));
-        report.push(`${level.pony} lane ${lane}: ${bands(pulls)}`);
-        // Every lane has to be missable; one that no power reaches is a note for issue 2a.
+        report.push(`${level.pony} lane ${lane}: ${bands(pulls)} (widest band ${widest(pulls)})`);
+        // Every lane has to be missable, reachable, and won by a band of pulls, not one frame.
         expect(pulls.length, `${level.pony} lane ${lane} is hit by every power`).toBeLessThan(FULL);
         if (pulls.length === 0) unreachable.push(`${level.pony} lane ${lane}`);
+        if (widest(pulls) < MIN_BAND) narrow.push(`${level.pony} lane ${lane}: ${bands(pulls)}`);
       }
-      const anyLane = reached.some((set) => set.size > 0);
-      if (!anyLane) unreachable.push(`${level.pony}: no lane`);
     });
     report.push(`unreachable: ${unreachable.join('; ') || 'none'}`);
     console.log(report.join('\n'));
+    expect(unreachable).toEqual([]);
+    expect(narrow).toEqual([]);
   }, 120_000);
 });

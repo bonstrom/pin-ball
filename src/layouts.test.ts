@@ -2,7 +2,10 @@
 import Matter from 'matter-js';
 import { describe, expect, it } from 'vitest';
 import { FLIPPER, PHYSICS, TABLE } from './config';
-import { LAYOUTS } from './layouts';
+import { LAYOUTS, SPECIAL_ZONES } from './layouts';
+import { unit } from './ramp-geometry';
+import { RAIL, rampGeometry } from './ramps';
+import { POPUP_SLOT } from './render/hooks';
 import { LEVELS } from './levels';
 import { CATEGORY, DOOR } from './table';
 import { moverPosition, toysOf } from './toys';
@@ -205,7 +208,10 @@ describe.each(LEVELS.map((l, i) => [i, l.pony] as const))('level %i (%s) table',
     const world = levelWorld(level);
     const toys = toysOf(world);
     const own = new Set<Matter.Body>(toys.movers.map((m) => m.body));
-    const solid = world.engine.world.bodies.filter((b) => !b.isSensor && b.label !== 'ball' && !own.has(b));
+    // Rails (issue 1a) are on the upper layer: a moving target never meets them (issue 2a).
+    const solid = world.engine.world.bodies.filter(
+      (b) => !b.isSensor && b.label !== 'ball' && !own.has(b) && b.collisionFilter.category !== CATEGORY.RAIL,
+    );
     const CLEAR = 30;
     for (const { spec } of toys.movers) {
       for (let t = 0; t < spec.periodMs; t += spec.periodMs / 60) {
@@ -246,5 +252,123 @@ describe.each(LEVELS.map((l, i) => [i, l.pony] as const))('level %i (%s) table',
       expect(world.game.score, c.label).toBeGreaterThan(0);
       expect(world.flashes.has(c.label), c.label).toBe(true);
     }
+  });
+});
+
+/** True if the box [x0, x1] × [y0, y1] overlaps `rect` by more than half a pixel. */
+function overlaps(rect: { x: number; y: number; w: number; h: number }, x0: number, y0: number, x1: number, y1: number): boolean {
+  return x1 > rect.x + 0.5 && x0 < rect.x + rect.w - 0.5 && y1 > rect.y + 0.5 && y0 < rect.y + rect.h - 0.5;
+}
+
+/** In an outlane: outside an inlane guide, below its top. */
+const inOutlane = (x: number, y: number) => y > 670 && (x < 56 || (x > 2 * TABLE.centerX - 56 && x < TABLE.laneWallX));
+
+describe.each(LEVELS.map((l, i) => [i, l.pony] as const))('level %i (%s) layout rules (issue 2a)', (level) => {
+  const layout = LAYOUTS[level]!;
+
+  it('has at least one ramp and gives every ramp, spinner, saucer and mover a unique id', () => {
+    expect(layout.ramps?.length ?? 0).toBeGreaterThan(0);
+    for (const list of [layout.ramps, layout.spinners, layout.saucers, layout.movers]) {
+      const ids = (list ?? []).map((spec) => spec.id);
+      for (const id of ids) expect(id).toMatch(/^[a-z]+(-[a-z]+)*$/);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  it('keeps everything the player aims at out from under the popup slot', () => {
+    const world = levelWorld(level);
+    const aimed = /^(bumper|target|rollover|spinner|saucer|ramp-entry):/;
+    const targets = world.engine.world.bodies.filter((b) => aimed.test(b.label));
+    for (let x = POPUP_SLOT.x + 1; x < POPUP_SLOT.x + POPUP_SLOT.w; x += 2)
+      for (let y = POPUP_SLOT.y + 1; y < POPUP_SLOT.y + POPUP_SLOT.h; y += 2)
+        expect(Query.point(targets, { x, y }).map((b) => b.label), `${x},${y}`).toEqual([]);
+    for (const spec of layout.movers ?? [])
+      for (let t = 0; t < spec.periodMs; t += spec.periodMs / 60) {
+        const c = moverPosition(spec, t);
+        expect(overlaps(POPUP_SLOT, c.x - spec.w / 2, c.y - spec.h / 2, c.x + spec.w / 2, c.y + spec.h / 2), spec.id).toBe(false);
+      }
+    for (const spec of layout.ramps ?? []) {
+      const [a, apex, b] = rampGeometry(spec).mouth;
+      for (const p of [a, apex, b]) expect(overlaps(POPUP_SLOT, p.x, p.y, p.x, p.y), `${spec.id} mouth`).toBe(false);
+    }
+  });
+
+  it("keeps its pony special's zone empty at table level (issue 3b)", () => {
+    const world = levelWorld(level);
+    const toys = toysOf(world);
+    const movers = new Set<Matter.Body>(toys.movers.map((m) => m.body));
+    // Everything a lower-layer ball can touch, sensors included; rails and upper sensors are above it.
+    const lower = world.engine.world.bodies.filter(
+      (b) => b !== world.ball && !movers.has(b) && (b.collisionFilter.category! & (CATEGORY.RAIL | CATEGORY.SENSOR_UPPER)) === 0,
+    );
+    const zone = SPECIAL_ZONES[level]!;
+    const inside = (x: number, y: number) =>
+      zone.rects.some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) ||
+      zone.circles.some((c) => Math.hypot(x - c.x, y - c.y) <= c.r);
+    const sweeps = toys.movers.flatMap(({ spec }) =>
+      Array.from({ length: 30 }, (_, i) => ({ spec, at: moverPosition(spec, (spec.periodMs * i) / 30) })),
+    );
+    for (let x = 0; x <= TABLE.width; x += 4)
+      for (let y = 0; y <= TABLE.height; y += 4) {
+        if (!inside(x, y)) continue;
+        expect(Query.point(lower, { x, y }).map((b) => b.label), `${zone.kind} at ${x},${y}`).toEqual([]);
+        for (const { spec, at } of sweeps)
+          expect(Math.abs(x - at.x) > spec.w / 2 || Math.abs(y - at.y) > spec.h / 2, `${zone.kind} at ${x},${y}: ${spec.id}`).toBe(true);
+      }
+  });
+
+  it('no ramp exit or saucer kick feeds an outlane', () => {
+    const watch = (world: World, what: string) => {
+      for (let i = 0; i < 150; i++) {
+        world.step(NO_CONTROLS);
+        if (world.game.ballsLeft < 3) return;
+        const { x, y } = world.ball.position;
+        expect(inOutlane(x, y), `${what}, frame ${i}: ${x.toFixed(0)},${y.toFixed(0)}`).toBe(false);
+      }
+    };
+    for (const spec of layout.ramps ?? []) {
+      const world = levelWorld(level);
+      place(world, spec.exit.at.x, spec.exit.at.y, spec.exit.velocity.x, spec.exit.velocity.y);
+      watch(world, `${spec.id} exit`);
+    }
+    for (const saucer of layout.saucers ?? []) {
+      const world = levelWorld(level);
+      const ball = world.balls[0]!;
+      place(world, saucer.x, saucer.y - 20, 0, 2);
+      expect(run(world, 30, {}, () => ball.state === 'captured'), saucer.id).toBe(true);
+      expect(run(world, 120, {}, () => ball.state === 'live'), saucer.id).toBe(true);
+      watch(world, `${saucer.id} kick`);
+    }
+  });
+
+  it('every ramp is ridden end to end without stalling, crossings included', () => {
+    for (const spec of layout.ramps ?? []) {
+      const world = levelWorld(level);
+      const ball = world.balls[0]!;
+      const d = unit(spec.entry.direction);
+      place(world, (spec.entry.a.x + spec.entry.b.x) / 2 - d.x * 30, (spec.entry.a.y + spec.entry.b.y) / 2 - d.y * 30, d.x * 20, d.y * 20);
+      expect(run(world, 20, {}, () => ball.layer === 'upper'), spec.id).toBe(true);
+      let slowest = Infinity;
+      const made = run(world, 4 * FPS, {}, () => {
+        if (ball.layer === 'upper') slowest = Math.min(slowest, Math.hypot(world.ball.velocity.x, world.ball.velocity.y));
+        return world.shots.ramp?.[spec.id] === 1;
+      });
+      expect(made, spec.id).toBe(true);
+      // The ride eases to RAIL.cruise and never drops below RAIL.minSpeed unless something blocks it.
+      expect(slowest, spec.id).toBeGreaterThan(RAIL.minSpeed - 1);
+    }
+  });
+
+  it('keeps rails off the flippers, the door and the HUD', () => {
+    for (const spec of layout.ramps ?? [])
+      for (const side of rampGeometry(spec).rails)
+        for (const p of side) {
+          const where = `${spec.id} rail at ${p.x.toFixed(0)},${p.y.toFixed(0)}`;
+          // The HUD is above y 0, the castle and the door at the top of the dome.
+          expect(p.y, where).toBeGreaterThan(40);
+          expect(p.x > 240 && p.x < 360 && p.y < 110, where).toBe(false);
+          // The flippers, their guides and the slingshots are below y 650.
+          expect(p.y, where).toBeLessThan(650);
+        }
   });
 });

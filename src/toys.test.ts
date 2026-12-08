@@ -78,12 +78,14 @@ describe('Cider has the three toys', () => {
     for (const toy of [...t.spinners, ...t.saucers, ...t.movers]) expect(world.engine.world.bodies).not.toContain(toy.body);
   });
 
-  it('only Cider has toys (the other tables are issue 2a)', () => {
+  it('every table builds the toys its layout lists (issue 2a placed them on all six)', () => {
     LAYOUTS.forEach((l, i) => {
-      if (i === CIDER) return;
-      expect(l.spinners ?? [], `level ${i}`).toEqual([]);
-      expect(l.saucers ?? [], `level ${i}`).toEqual([]);
-      expect(l.movers ?? [], `level ${i}`).toEqual([]);
+      const world = new World();
+      world.jumpToLevel(i);
+      const t = toysOf(world);
+      expect(t.spinners.map((x) => x.spec), `level ${i}`).toEqual(l.spinners ?? []);
+      expect(t.saucers.map((x) => x.spec), `level ${i}`).toEqual(l.saucers ?? []);
+      expect(t.movers.map((x) => x.spec), `level ${i}`).toEqual(l.movers ?? []);
     });
   });
 });
@@ -370,7 +372,9 @@ describe('moving target', () => {
     const m = moverOf(world);
     const ball = world.ball;
     // At rest on the path, a third of the way along: the target comes and pushes it.
-    place(ball, 230, moverSpec.path[0]!.y);
+    const [from, to] = moverSpec.path as [{ x: number; y: number }, { x: number; y: number }];
+    const x0 = from.x + (to.x - from.x) / 3;
+    place(ball, x0, from.y);
     let worst = Infinity;
     let pushed = false;
     const frames = Math.ceil(moverSpec.periodMs / PHYSICS.stepMs) + 20;
@@ -382,7 +386,7 @@ describe('moving target', () => {
       const dx = Math.max(0, Math.abs(x - m.body.position.x) - (moverSpec.w / 2 - r));
       const dy = Math.max(0, Math.abs(y - m.body.position.y) - (moverSpec.h / 2 - r));
       worst = Math.min(worst, Math.hypot(dx, dy) - r);
-      if (Math.abs(x - 230) > 5) pushed = true;
+      if (Math.abs(x - x0) > 5) pushed = true;
       expect(x).toBeGreaterThan(TABLE.left);
       expect(x).toBeLessThan(TABLE.laneWallX);
       expect(y).toBeGreaterThan(0);
