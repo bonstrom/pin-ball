@@ -68,6 +68,10 @@ export const POINTS = {
   skillShot: 1500,
   /** Per combo step: a 3-combo pays 3 × this (issue 1d). */
   combo: 250,
+  /** Missions 1 and 2 of a set (issue 3a), plus a full magic meter. */
+  mission: 2000,
+  /** Mission 3 (issue 3a): the set is done; it also starts the multiball. */
+  missionSet: 5000,
 } as const;
 
 export const CHARGE_THRESHOLD = 1000;

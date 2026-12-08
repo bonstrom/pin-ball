@@ -78,6 +78,9 @@ const DEFINED: Partial<Record<GameEvent, Note[]>> = {
   combo5: comboNotes(5),
   bonusTick: [note(E6, 0, 0.04, 'square', 0.35)],
   bonusDone: [note(C6, 0, 0.12, 'triangle', 0.8), note(G6, 0.08, 0.2, 'triangle', 0.7), note(C7, 0.16, 0.3, 'sine', 0.6)],
+  missionProgress: [note(A5, 0, 0.06, 'sine', 0.5), note(D6, 0.05, 0.09, 'sine', 0.45)],
+  missionDone: [...arpeggio([E5, A5, D6, G6], 0.08, 0.16, 'triangle', 0.85), note(D6, 0.32, 0.4, 'sine', 0.6), note(G6, 0.32, 0.4, 'sine', 0.4)],
+  missionSetDone: [...arpeggio([C5, G5, C6, E6, G6, C7], 0.09, 0.18, 'triangle', 0.85), note(E7, 0.54, 0.5, 'sine', 0.5)],
 };
 
 const SILENCE: Note[] = [];

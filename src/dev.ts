@@ -17,6 +17,7 @@ import { togglePause, win } from './game-state';
 import { serveAtRamp } from './ramps';
 import { startMultiballAfterLaunch } from './multiball';
 import { showBonusDemo } from './scoring-extras';
+import { finishNextMission, startOnMission } from './missions-feature';
 import { board } from './score-board';
 import type { World } from './world';
 
@@ -72,6 +73,15 @@ export const DEV_SETTINGS: Record<string, DevSetting> = {
     board.choice = board.difficulty = board.tab = difficulty;
     world.game.difficulty = difficulty;
     world.game.highScore = world.game.bestBefore = Math.max(world.game.score, board.bestFor(difficulty));
+  },
+  // Issue 3a: &mission=1|2|3 starts on that mission of the table; &missiondone=1 finishes the
+  // current mission on the next shot of its kind.
+  mission: (world, value) => {
+    const n = Number(value);
+    if (n >= 1 && n <= 3) startOnMission(world, n);
+  },
+  missiondone: (world, value) => {
+    if (value === '1') finishNextMission(world);
   },
 };
 

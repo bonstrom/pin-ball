@@ -392,3 +392,92 @@ describe('renderer', () => {
     });
   });
 });
+
+describe('issue 3a: missions', () => {
+  /** A renderer whose frame context records the text it draws. */
+  async function recording() {
+    const { createRenderer } = await import('./render');
+    const texts: string[] = [];
+    const store: Record<string | symbol, unknown> = {};
+    const ctx = new Proxy(store, {
+      get: (target, prop) =>
+        prop in target
+          ? target[prop]
+          : (...args: unknown[]) => {
+              calls++;
+              if (prop === 'fillText') texts.push(String(args[0]));
+              return { addColorStop: () => undefined };
+            },
+      set: (target, prop, value) => {
+        target[prop] = value;
+        return true;
+      },
+    });
+    const canvas = { width: 0, height: 0, style: {}, getContext: () => ctx };
+    return { draw: createRenderer(canvas as unknown as HTMLCanvasElement), texts };
+  }
+
+  it('draws the mission line, the banner with its reward, and the set waiting for its multiball', async () => {
+    const { missionPlay } = await import('./missions-feature');
+    const { BANNER_MS } = await import('./render/multiball');
+    const { draw, texts } = await recording();
+    const world = new World();
+    world.game.status = 'playing';
+    const ball = world.balls[0]!;
+    draws(draw, world, 1);
+    expect(texts).toContain('BUTTERCUP NAP');
+    expect(texts).toContain('0/2');
+    world.shot('saucer', 'side-saucer', ball);
+    texts.length = 0;
+    draws(draw, world, 1);
+    expect(texts).toContain('1/2');
+    world.shot('saucer', 'side-saucer', ball);
+    texts.length = 0;
+    draws(draw, world, 10);
+    expect(texts).toContain('BUTTERCUP NAP DONE!');
+    expect(texts).toContain('+2,000 · MAGIC FULL');
+    expect(texts).toContain('PETAL DROP');
+
+    // Mission 3 with the ball off the plunger: the multiball banner first, then the mission's.
+    Matter.Body.setPosition(world.ball, { x: 280, y: 420 });
+    missionPlay(world).state.index = 2;
+    world.shot('ramp', 'left-ramp', ball);
+    world.shot('ramp', 'left-ramp', ball);
+    texts.length = 0;
+    draws(draw, world, 3);
+    expect(world.multiballActive).toBe(true);
+    expect(texts).toContain('ALL DONE · MULTIBALL!');
+    expect(texts).toContain('MULTIBALL');
+    expect(texts).not.toContain('OVER THE MEADOW DONE!');
+    for (let i = 0; i < Math.ceil(BANNER_MS / (1000 / 60)); i++) world.step(NO_CONTROLS);
+    texts.length = 0;
+    draws(draw, world, 3);
+    expect(texts).toContain('OVER THE MEADOW DONE!');
+    expect(texts).toContain('+5,000 · MULTIBALL!');
+  });
+
+  it('lights every mission of every table, and nothing while the set waits', async () => {
+    const { MISSION_SETS } = await import('./mission-sets');
+    const { missionPlay } = await import('./missions-feature');
+    const draw = await renderer();
+    for (let level = 0; level < LEVELS.length; level++) {
+      const world = new World();
+      world.jumpToLevel(level);
+      for (let m = 0; m < MISSION_SETS[level]!.length; m++) {
+        missionPlay(world).state.index = m;
+        draws(draw, world, 2);
+      }
+      missionPlay(world).state.index = 3;
+      draws(draw, world, 2);
+    }
+  });
+
+  it('after mission 3 the banner waits for the multiball banner that started with it', async () => {
+    const { bannerStart } = await import('./render/missions');
+    const { BANNER_MS } = await import('./render/multiball');
+    expect(bannerStart({ kind: 'mission', title: 'A', points: 1, at: 1000 }, 1000)).toBe(1000);
+    expect(bannerStart({ kind: 'set', title: 'A', points: 1, at: 1000 }, 1017)).toBe(1017 + BANNER_MS);
+    // A multiball from before (owed, or the last one) does not delay it.
+    expect(bannerStart({ kind: 'set', title: 'A', points: 1, at: 1000 }, 500)).toBe(1000);
+  });
+});

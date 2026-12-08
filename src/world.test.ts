@@ -6,7 +6,11 @@ import { setDifficulty, togglePause } from './game-state';
 import { FINAL_LEVEL, LEVELS, targetFor } from './levels';
 import { ballsDrawnByCore } from './render/hooks';
 import { CATEGORY, DOOR } from './table';
-import { NO_CONTROLS, TRANSITION_MS, World, type Controls, type GameEvent } from './world';
+import { NO_CONTROLS, TRANSITION_MS, World, type Ball, type Controls, type GameEvent } from './world';
+import { MISSION_SETS } from './mission-sets';
+import { currentMission } from './missions';
+import { missionPlay, startOnMission } from './missions-feature';
+import { multiballState, startMultiball } from './multiball';
 
 const { Body } = Matter;
 
@@ -787,5 +791,168 @@ describe('world', () => {
       run(world, 30);
       expect(world.game.score).toBe(score + 5 * BALL_BONUS.combo);
     });
+  });
+});
+
+describe('missions (issue 3a)', () => {
+  /** Shots that finish the current mission of `world` (by the first ball, or the sparkle for `null`). */
+  const finish = (world: World, ball: Ball | null = world.balls[0]!) => {
+    const play = missionPlay(world);
+    const { kind, id, count } = currentMission(play.state, play.set)!.goal;
+    for (let i = play.state.progress; i < count; i++) world.shot(kind, id ?? '0', ball);
+  };
+  /** A world on Buttercup with its ball in play in the middle of the table. */
+  const inPlay = () => {
+    const world = new World();
+    world.game.status = 'playing';
+    placeBall(world, 280, 420);
+    return world;
+  };
+  /** Ends a running multiball the way 1c does in play: out of the grace period, down to one ball. */
+  const endMultiball = (world: World) => {
+    multiballState(world).startedAt = -Infinity;
+    for (const ball of world.balls.slice(1)) world.removeBall(ball);
+    placeBall(world, 280, 420);
+    world.step(NO_CONTROLS);
+  };
+
+  it('finishing mission 1 fills the magic meter, at once or once the sparkle is gone', () => {
+    const world = inPlay();
+    finish(world);
+    expect(world.charge.value).toBe(CHARGE_THRESHOLD);
+    expect(missionPlay(world).state.index).toBe(1);
+
+    const flying = inPlay();
+    fire(flying, 0);
+    expect(flying.bullets).toHaveLength(1);
+    expect(flying.charge.value).toBe(0);
+    finish(flying);
+    flying.step(NO_CONTROLS);
+    expect(flying.charge.value).toBeLessThan(CHARGE_THRESHOLD);
+    run(flying, 60 * 13, {}, () => flying.bullets.length > 0 && placeBall(flying, 280, 420));
+    expect(flying.bullets).toHaveLength(0);
+    expect(flying.charge.value).toBe(CHARGE_THRESHOLD);
+  });
+
+  it('the magic sparkle advances a mission (not a combo or skill shot goal)', () => {
+    const world = inPlay();
+    world.shot('saucer', 'side-saucer', null);
+    expect(missionPlay(world).state.progress).toBe(1);
+    world.jumpToLevel(5);
+    world.shot('combo', '3', null);
+    expect(missionPlay(world).state.progress).toBe(0);
+    world.shot('combo', '3', world.balls[0]!);
+    expect(missionPlay(world).state.progress).toBe(1);
+  });
+
+  it('finishing mission 3 pays and starts the multiball; the set starts over when it has ended', () => {
+    const world = inPlay();
+    finish(world);
+    finish(world);
+    const score = world.game.score;
+    finish(world);
+    expect(world.game.score - score).toBeGreaterThanOrEqual(POINTS.missionSet);
+    world.step(NO_CONTROLS);
+    expect(world.multiballActive).toBe(true);
+    expect(missionPlay(world).state.index).toBe(3);
+    // The set waits while the multiball runs: nothing counts.
+    world.shot('saucer', 'side-saucer', world.balls[0]!);
+    expect(missionPlay(world).state).toMatchObject({ index: 3, progress: 0 });
+    endMultiball(world);
+    expect(world.multiballActive).toBe(false);
+    expect(missionPlay(world).state).toEqual({ index: 0, progress: 0, completedSets: 1 });
+    world.shot('saucer', 'side-saucer', world.balls[0]!);
+    expect(missionPlay(world).state.progress).toBe(1);
+  });
+
+  it('mission 3 during a held serve pays at once and starts the multiball after the next launch', () => {
+    const world = inPlay();
+    startOnMission(world, 3);
+    // A drain with a ball bonus to count up holds the next serve.
+    world.shot('bumper', '0', world.balls[0]!);
+    placeBall(world, TABLE.centerX, 860);
+    run(world, 30);
+    expect(world.serveHeld).toBe(true);
+    const score = world.game.score;
+    finish(world, null);
+    expect(world.game.score - score).toBe(POINTS.missionSet);
+    run(world, 10);
+    expect(world.multiballActive).toBe(false);
+    expect(missionPlay(world).multiballOwed).toBe(true);
+    run(world, Math.ceil(BALL_BONUS.holdMs / (1000 / 60)));
+    expect(world.ballOnPlunger).toBe(true);
+    run(world, 30);
+    // Not while the player's ball still waits on the plunger.
+    expect(world.multiballActive).toBe(false);
+    launchBall(world, 45);
+    run(world, 30);
+    expect(world.multiballActive).toBe(true);
+    expect(missionPlay(world).multiballOwed).toBe(false);
+  });
+
+  it('mission 3 while a multiball runs pays at once and starts a new multiball when that one ends', () => {
+    const world = inPlay();
+    expect(startMultiball(world)).toBe(true);
+    const first = multiballState(world).startedAt;
+    startOnMission(world, 3);
+    const score = world.game.score;
+    finish(world, null);
+    // Paid with the running multiball's ×2.
+    expect(world.game.score - score).toBe(POINTS.missionSet * 2);
+    run(world, 10);
+    expect(multiballState(world).startedAt).toBe(first);
+    expect(missionPlay(world).multiballOwed).toBe(true);
+    endMultiball(world);
+    expect(world.multiballActive).toBe(true);
+    expect(multiballState(world).startedAt).toBeGreaterThan(first);
+    expect(missionPlay(world).state.index).toBe(3);
+    endMultiball(world);
+    expect(missionPlay(world).state.index).toBe(0);
+  });
+
+  it('progress survives a drain', () => {
+    const world = inPlay();
+    finish(world);
+    expect(missionPlay(world).state).toMatchObject({ index: 1, progress: 0 });
+    startOnMission(world, 3);
+    world.shot('ramp', 'left-ramp', world.balls[0]!);
+    placeBall(world, TABLE.centerX, 860);
+    run(world, 30);
+    expect(world.game.ballsLeft).toBe(2);
+    expect(missionPlay(world).state).toMatchObject({ index: 2, progress: 1 });
+  });
+
+  it('a new level resets the missions; a multiball owed at the door is played on the next table', () => {
+    const world = inPlay();
+    startOnMission(world, 3);
+    world.forceDoorOpen();
+    world.endBall(world.balls[0]!, 'door');
+    expect(world.transition).not.toBeNull();
+    // A spinner still turning can finish a mission during the transition: paid, multiball owed.
+    finish(world, null);
+    run(world, Math.ceil(TRANSITION_MS / (1000 / 60)) + 2);
+    expect(world.game.level).toBe(1);
+    expect(missionPlay(world).set).toBe(MISSION_SETS[1]);
+    expect(missionPlay(world).state).toEqual({ index: 0, progress: 0, completedSets: 0 });
+    expect(world.multiballActive).toBe(false);
+    launchBall(world, 45);
+    run(world, 30);
+    expect(world.multiballActive).toBe(true);
+  });
+
+  it('a new game resets the missions and drops an owed multiball', () => {
+    const world = inPlay();
+    finish(world);
+    startOnMission(world, 3);
+    world.game.status = 'gameOver';
+    finish(world, null);
+    expect(missionPlay(world).multiballOwed).toBe(true);
+    world.restart('hard', 1234);
+    expect(world.game.difficulty).toBe('hard');
+    expect(missionPlay(world).state).toEqual({ index: 0, progress: 0, completedSets: 0 });
+    expect(missionPlay(world).multiballOwed).toBe(false);
+    launchBall(world, 45);
+    run(world, 30);
+    expect(world.multiballActive).toBe(false);
   });
 });

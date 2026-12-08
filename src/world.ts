@@ -64,7 +64,10 @@ export type GameEvent =
   | 'combo4'
   | 'combo5'
   | 'bonusTick'
-  | 'bonusDone';
+  | 'bonusDone'
+  | 'missionProgress'
+  | 'missionDone'
+  | 'missionSetDone';
 
 /** The pause between the ball going through the door and the next table appearing. */
 export interface Transition {
