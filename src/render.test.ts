@@ -175,6 +175,25 @@ describe('renderer', () => {
     draws(draw, world);
   });
 
+  it('draws a ball riding a ramp rail, two at once, and the ramp being made', async () => {
+    const { serveAtRamp } = await import('./ramps');
+    const draw = await renderer();
+    const world = new World();
+    serveAtRamp(world);
+    for (let i = 0; i < 10 && world.balls[0]!.layer === 'lower'; i++) world.step(NO_CONTROLS);
+    expect(world.balls[0]!.layer).toBe('upper');
+    draws(draw, world, 10);
+    world.addBall({ x: 200, y: 400 }).layer = 'upper';
+    draws(draw, world, 3);
+    world.removeBall(world.balls[1]!);
+    for (let i = 0; i < 200 && !world.shots.ramp; i++) {
+      world.step(NO_CONTROLS);
+      draw(world);
+    }
+    expect(world.shots.ramp).toEqual({ 'left-ramp': 1 });
+    draws(draw, world, 3);
+  });
+
   it('keeps the reserved HUD slots inside the top bar and apart from each other', async () => {
     const { HUD_SLOTS, POPUP_SLOT } = await import('./render/hooks');
     const slots = Object.entries(HUD_SLOTS);
