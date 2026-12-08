@@ -164,3 +164,17 @@ export const BALL_BONUS = {
   countMs: 1200,
   ticks: 8,
 } as const;
+
+/** Pony specials (issue 3b): base points per award, multiplied like every other award. */
+export const SPECIAL = {
+  /** Catching a butterfly (Buttercup). */
+  butterfly: 400,
+  /** Catching the falling apple (Cider). */
+  apple: 1500,
+  /** A ride in the balloon (Confetti). */
+  balloon: 500,
+  /** Lighting the prism (Crystal); the double points it lights pay more. */
+  prism: 250,
+  /** One pass round the star magnet (Nova). */
+  magnet: 300,
+} as const;
