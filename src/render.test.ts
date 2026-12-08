@@ -175,6 +175,26 @@ describe('renderer', () => {
     draws(draw, world);
   });
 
+  it('draws a multiball: three balls, the banner, then the ×2 badge alone', async () => {
+    const { startMultiball, multiballState } = await import('./multiball');
+    const { BANNER_MS, bannerLook } = await import('./render/multiball');
+    const draw = await renderer();
+    const world = new World();
+    world.game.status = 'playing';
+    expect(startMultiball(world)).toBe(true);
+    draws(draw, world, 3);
+    for (let i = 0; i < 90; i++) world.step(NO_CONTROLS);
+    expect(world.balls.filter((b) => b.state === 'live')).toHaveLength(3);
+    expect(bannerLook(world.time - multiballState(world).startedAt)).not.toBeNull();
+    draws(draw, world, 3);
+    for (let i = 0; i < 120; i++) world.step(NO_CONTROLS);
+    expect(bannerLook(world.time - multiballState(world).startedAt)).toBeNull();
+    expect(world.multiballActive).toBe(true);
+    draws(draw, world, 3);
+    expect(bannerLook(0)?.alpha).toBe(0);
+    expect(bannerLook(BANNER_MS / 2)).toEqual({ alpha: 1, scale: 1 });
+  });
+
   it('keeps the reserved HUD slots inside the top bar and apart from each other', async () => {
     const { HUD_SLOTS, POPUP_SLOT } = await import('./render/hooks');
     const slots = Object.entries(HUD_SLOTS);
