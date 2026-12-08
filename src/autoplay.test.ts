@@ -2,6 +2,7 @@
  * Tuning tool, skipped unless AUTOPLAY=1: a simple bot plays each table and reports points per
  * minute, minutes to reach the level target, time to get through the open door, and drains.
  *   AUTOPLAY=1 MINUTES=6 npx vitest run src/autoplay.test.ts --silent=false
+ * SEED=<n> picks another random sequence (default 7), for runs that average several seeds.
  */
 import { it } from 'vitest';
 import type { Feature } from './features';
@@ -34,7 +35,9 @@ function bot(world: World, state: { hold: number; side: 'left' | 'right' | null;
     state.cool!--;
     return c;
   }
-  if (y > 735 + rnd() * 30 && y < 815 && vy > -2) {
+  // Only over a flipper: a ball still rolling down an inlane guide (x < 145 or x > 410) is
+  // left alone, or the flip is wasted and the ball rolls off the lowered flipper.
+  if (y > 735 + rnd() * 30 && y < 815 && vy > -2 && x > 145 && x < 410) {
     state.side = x < 277.5 ? 'left' : 'right';
     state.hold = 10;
     c[state.side] = true;
@@ -43,7 +46,7 @@ function bot(world: World, state: { hold: number; side: 'left' | 'right' | null;
 }
 
 it.skipIf(!env.AUTOPLAY)('autoplay', () => {
-  let seed = 7;
+  let seed = Number(env.SEED ?? 7);
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let level = 0; level < LEVELS.length; level++) {
     // (a) scoring rate and drains with the door closed.
@@ -53,19 +56,22 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
     const s = { hold: 0, side: null as 'left' | 'right' | null, pull: 0 };
     let drains = 0;
     let ramps = 0;
+    let points = 0;
     const frames = MINUTES * 60 * FPS;
     const target = LEVELS[level]!.target;
     for (let i = 0; i < frames; i++) {
-      // Keep the door shut and the game going.
-      w.game.doorOpen = true;
+      // Keep the door shut and the game going: the level points are held at 0 (and counted
+      // here), so the door never opens and the bot stays on this level for the whole run.
+      w.game.levelScore = 0;
       const before = w.game.ballsLeft;
       w.step(bot(w, s, rnd));
+      points += w.game.levelScore;
       if (w.game.ballsLeft < before) drains++;
       ramps += w.takeEvents().filter((e) => e === 'ramp').length;
       w.game.ballsLeft = 3;
       if (w.game.status === 'gameOver') w.game.status = 'ready';
     }
-    const ppm = w.game.levelScore / MINUTES;
+    const ppm = points / MINUTES;
     // (b) time to get through the open door, from serving a ball.
     const times: number[] = [];
     let d = new World();
@@ -109,7 +115,7 @@ interface Run {
   ramps?: number;
   /**
    * Door-shut run: shots per kind and the frames played, both counted only while the bot is on
-   * this level (a ball served while `doorOpen` is forced on can still leave through the door).
+   * this level (since issue 2a the run never leaves it, so mins-on-level equals MINUTES).
    */
   toys: { shots: Record<string, number>; frames: number };
 }
