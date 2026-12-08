@@ -4,7 +4,7 @@
  * issue adds a setting as one entry at the end. (`?perf=1` is not a dev setting: it lives outside.)
  *
  *   ?level=N (1-6) starts on that level;  &score=N sets the score;  &door=open opens the door;
- *   &magic=full fills the magic meter;  &demo=won|over|transition|paused|initials|scores shows that screen;
+ *   &magic=full fills the magic meter;  &demo=won|win|over|transition|paused|initials|scores shows that screen;
  *   &ramp=1 serves the ball at the first ramp's mouth, fast enough to go up (issue 1a);
  *   &multiball=1 starts a multiball right after the first launch;
  *   &bonus=N shows the ball bonus count-up for N points;
@@ -15,6 +15,7 @@
 import { parseDifficulty } from './difficulty';
 import type { Entry } from './high-scores';
 import { togglePause, win } from './game-state';
+import { FINAL_LEVEL } from './levels';
 import { serveAtRamp } from './ramps';
 import { startMultiballAfterLaunch } from './multiball';
 import { showBonusDemo } from './scoring-extras';
@@ -37,6 +38,13 @@ function sampleTable(): Entry[] {
   return initials.map((name, i) => ({ initials: name, score: 2_400_000 - i * 210_000 - (i === 9 ? 5 : 0), level: Math.max(0, 5 - Math.floor(i / 2)), won: i === 0 || i === 3, date: '2026-12-08' }));
 }
 
+/** `?demo=win`: the win card counting up a sample bonus (a 2,700 ball bonus and 2 spare balls). */
+function showWinDemo(world: World): void {
+  world.game.level = FINAL_LEVEL;
+  world.game.ballsLeft = 3;
+  win(world.game, 2700);
+}
+
 export const DEV_SETTINGS: Record<string, DevSetting> = {
   level: (world, value) => {
     const level = Number(value);
@@ -54,6 +62,7 @@ export const DEV_SETTINGS: Record<string, DevSetting> = {
   },
   demo: (world, value) => {
     if (value === 'won') win(world.game);
+    else if (value === 'win') showWinDemo(world);
     else if (value === 'over') world.game.status = 'gameOver';
     else if (value === 'paused') togglePause(world.game);
     else if (value === 'initials') showScoreCard(world, 12345, false);

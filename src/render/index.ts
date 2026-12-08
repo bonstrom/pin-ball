@@ -14,6 +14,7 @@ import { highScoresDrawing } from './high-scores';
 import { difficultyDrawing } from './difficulty';
 import { missionsDrawing } from './missions';
 import { SPECIAL_DRAWINGS } from './specials/index';
+import { winBonusDrawing } from './win-bonus';
 
 const DRAWINGS: Drawing[] = [
   rampsDrawing,
@@ -25,6 +26,7 @@ const DRAWINGS: Drawing[] = [
   difficultyDrawing,
   missionsDrawing,
   ...SPECIAL_DRAWINGS,
+  winBonusDrawing,
 ];
 
 /** The hook arrays the renderer runs: `backdrop`, `underBall`, `overBall`, `hud`, `cards`. */

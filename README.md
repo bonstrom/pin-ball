@@ -66,6 +66,12 @@ Each pony has her own table layout, colours and symbol.
   ball that has touched a flipper; the pull gets weaker on later levels.
 - **Final star:** on Nova's level, reaching the target summons a star under the castle.
   Hit it with the ball (after it has touched a flipper) to win the game.
+- **Win bonus:** hitting the star ends the game as a win and pays the ball's end-of-ball bonus
+  (× 6), **50,000**, and **25,000 for every spare ball** (balls left besides the one that hit
+  the star; winning on your last ball pays no spare-ball bonus). The win bonus is flat: the same
+  on Easy, Normal and Hard, never multiplied. It is in your score before the high-score table is
+  checked, and the win card counts it up first (press Enter or tap to skip). So holding balls
+  back from the star never pays: finishing is the best score.
 - **Magic shot:** points scored by the ball fill the magic meter (full at 1000). A full meter
   gives one shot. Hold Space and **the game pauses** while you turn the aim with ← / →, then
   release to fire. The sparkle scores like the ball and can push the ball around, passes
@@ -79,7 +85,7 @@ Each pony has her own table layout, colours and symbol.
 - Table layouts: `src/layouts.ts` (the shared frame and door are in `src/table.ts`).
 - Point values, speeds and forces: `src/config.ts`. Sounds: `src/sound.ts`.
 - On the dev server only, URL settings help with testing: `?level=N` starts on level N (1–6);
-  `&door=open` opens the door; `&magic=full` fills the magic meter; `&score=N` sets the score; `&demo=won|over|transition|paused`
+  `&door=open` opens the door; `&magic=full` fills the magic meter; `&score=N` sets the score; `&demo=won|win|over|transition|paused`
   shows that screen. `score` and `demo` skip the game rules, so use them only to look at
   screens.
 - `AUTOPLAY=1 MINUTES=6 npx vitest run src/autoplay.test.ts --silent=false` runs a simple bot on
