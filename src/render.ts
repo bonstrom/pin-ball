@@ -7,15 +7,13 @@ import { drawSymbol, starPath, type SymbolKind } from './symbols';
 import { DOOR, type Point, type Table } from './table';
 import { BUMPER_SYMBOL, mix, rgba, themeFor, type Theme } from './theme';
 import type { TouchView, Zone } from './touch';
-import { ballsDrawnByCore, type CardLine, type DrawBallOptions, type DrawFrame, type DrawHook, type DrawHooks, type Kit } from './render/hooks';
+import { ballsDrawnByCore, type CardLine, type DrawFrame, type DrawHook, type DrawHooks } from './render/hooks';
 import { DRAW_HOOKS } from './render/index';
+import { createKit, FONT, TAU, WHITE, type Particle, type Popup } from './render/kit';
 import { scoreMultiplier } from './scoring';
-import { TRANSITION_MS, type Ball, type World } from './world';
+import { TRANSITION_MS, type World } from './world';
 
 const VIEW_HEIGHT = TABLE.height + TABLE.hudHeight;
-const TAU = Math.PI * 2;
-const FONT = `"Trebuchet MS", "Nunito", "Segoe UI Rounded", "Comic Sans MS", system-ui, sans-serif`;
-const WHITE = '#ffffff';
 /** How long the door leaves take to swing open. */
 const DOOR_SWING_MS = 600;
 
@@ -43,30 +41,6 @@ export function startLoop(update: () => void, draw: () => void, perf?: PerfRecor
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-}
-
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  max: number;
-  size: number;
-  color: string;
-  shape: 'dot' | 'sparkle' | 'heart';
-  /** Falls under gravity (sparks) or floats (door magic). */
-  falls: boolean;
-}
-
-interface Popup {
-  x: number;
-  y: number;
-  text: string;
-  color: string;
-  life: number;
-  max: number;
-  size: number;
 }
 
 /** Things that can be hit, keyed by body label: where to put sparks and what they're worth. */
@@ -123,111 +97,23 @@ export function createRenderer(
   window.addEventListener('resize', resize);
   resize();
 
-  // ---------- drawing helpers (all take the context so they work on the backdrop too) ----------
+  // ---------- drawing helpers (src/render/kit.ts; they work on the backdrop too) ----------
 
-  /** A soft pastel glow behind whatever is drawn next. */
-  const glow = (c: CanvasRenderingContext2D, color: string, blur = 12, alpha = 0.7) => {
-    c.strokeStyle = color;
-    c.fillStyle = color;
-    c.shadowColor = rgba(color, alpha);
-    // shadowBlur and shadow offsets ignore the canvas transform.
-    c.shadowBlur = blur * scale;
-    c.shadowOffsetX = 0;
-    c.shadowOffsetY = 0;
-  };
-
-  const noGlow = (c: CanvasRenderingContext2D) => {
-    c.shadowBlur = 0;
-    c.shadowOffsetX = 0;
-    c.shadowOffsetY = 0;
-    c.shadowColor = 'transparent';
-  };
-
-  /**
-   * The next shape casts a soft shadow down and to the right: the light comes from the top-left.
-   * `height` is how far the object stands off the table.
-   */
-  const dropShadow = (c: CanvasRenderingContext2D, height: number, alpha = 0.3) => {
-    c.shadowColor = rgba(theme.outline, alpha);
-    c.shadowBlur = height * 1.4 * scale;
-    c.shadowOffsetX = height * 0.6 * scale;
-    c.shadowOffsetY = height * scale;
-  };
-
-  const line = (c: CanvasRenderingContext2D, a: Point, b: Point, width: number) => {
-    c.lineWidth = width;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.moveTo(a.x, a.y);
-    c.lineTo(b.x, b.y);
-    c.stroke();
-  };
-
-  const circle = (c: CanvasRenderingContext2D, x: number, y: number, r: number, fill = true) => {
-    c.beginPath();
-    c.arc(x, y, Math.max(0, r), 0, TAU);
-    if (fill) c.fill();
-    else c.stroke();
-  };
-
-  /** Text with an optional soft white outline, so it reads on any pastel. */
-  const text = (
-    value: string,
-    x: number,
-    y: number,
-    size: number,
-    align: CanvasTextAlign = 'center',
-    weight = '700',
-    outline = 0,
-    c: CanvasRenderingContext2D = ctx,
-  ) => {
-    c.font = `${weight} ${size}px ${FONT}`;
-    c.textAlign = align;
-    c.textBaseline = 'middle';
-    if (outline > 0) {
-      const fill = c.fillStyle;
-      c.lineJoin = 'round';
-      c.lineWidth = outline;
-      c.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-      c.strokeText(value, x, y);
-      c.fillStyle = fill;
-    }
-    c.fillText(value, x, y);
-  };
-
-  /**
-   * A raised, rounded candy-stick wall along a polyline: cast shadow, outline, coloured body,
-   * then a lit upper-left edge and a shaded lower-right edge.
-   */
-  const candyPath = (c: CanvasRenderingContext2D, points: Point[], width: number, color: string) => {
-    // One path per polyline, so translucent layers don't double up at the joints.
-    const path = (dx = 0, dy = 0) => {
-      c.beginPath();
-      c.moveTo(points[0]!.x + dx, points[0]!.y + dy);
-      for (const p of points.slice(1)) c.lineTo(p.x + dx, p.y + dy);
-    };
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
-    path();
-    dropShadow(c, width > 10 ? 6 : 4.5);
-    c.strokeStyle = mix(theme.outline, color, 0.35);
-    c.lineWidth = width + 3;
-    c.stroke();
-    noGlow(c);
-    c.strokeStyle = color;
-    c.lineWidth = width;
-    c.stroke();
-    // Bevel: both bands stay inside the body (offset + half their width < width / 2).
-    const o = width * 0.16;
-    path(o, o);
-    c.strokeStyle = rgba(mix(color, theme.outline, 0.5), 0.45);
-    c.lineWidth = width * 0.3;
-    c.stroke();
-    path(-o, -o);
-    c.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-    c.lineWidth = Math.max(1.2, width * 0.26);
-    c.stroke();
-  };
+  const particles: Particle[] = [];
+  const popups: Popup[] = [];
+  /** The shared helpers, also handed to draw hooks as `frame.kit`. */
+  const kit = createKit(
+    () => scale,
+    () => theme,
+    { particles, popups },
+  );
+  const { glow, noGlow, dropShadow, line, circle, candyPath, popup, burst, drawBall } = kit;
+  // On the frame's own context, as the core drawing code calls them.
+  const text = (value: string, x: number, y: number, size: number, align?: CanvasTextAlign, weight?: string, outline?: number) =>
+    kit.text(ctx, value, x, y, size, align, weight, outline);
+  const bar = (x: number, y: number, w: number, h: number, k: number, colors: string[], pulse?: number) =>
+    kit.bar(ctx, x, y, w, h, k, colors, pulse);
+  const card = (lines: CardLine[], symbol: SymbolKind | null, now: number, alpha?: number) => kit.card(ctx, lines, symbol, now, alpha);
 
   // ---------- static backdrop ----------
 
@@ -448,8 +334,6 @@ export function createRenderer(
 
   // ---------- effects ----------
 
-  const particles: Particle[] = [];
-  const popups: Popup[] = [];
   const seenFlash = new Map<string, number>();
   let lastFrame = performance.now();
   let shown = 0;
@@ -476,27 +360,6 @@ export function createRenderer(
     return map;
   };
 
-  const burst = (x: number, y: number, color: string, count: number, speed: number) => {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * TAU;
-      const v = speed * (0.35 + Math.random() * 0.65);
-      const max = 350 + Math.random() * 400;
-      const roll = Math.random();
-      particles.push({
-        x,
-        y,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
-        life: max,
-        max,
-        size: 1.5 + Math.random() * 2.5,
-        color: roll < 0.3 ? WHITE : color,
-        shape: roll < 0.5 ? 'sparkle' : roll < 0.65 ? 'heart' : 'dot',
-        falls: true,
-      });
-    }
-  };
-
   /** Magic drifting into the open door (or the final star). */
   const doorMagic = (target: Point, radius: number) => {
     const a = Math.PI * (0.1 + Math.random() * 0.8);
@@ -516,10 +379,6 @@ export function createRenderer(
       shape: Math.random() < 0.7 ? 'sparkle' : 'heart',
       falls: false,
     });
-  };
-
-  const popup = (x: number, y: number, value: string, color: string, size = 18, max = 900) => {
-    popups.push({ x, y, text: value, color, life: max, max, size });
   };
 
   /** Spawns sparks and score popups for every hit since the last frame. */
@@ -1183,57 +1042,6 @@ export function createRenderer(
     circle(ctx, x, y, 5);
   };
 
-  const drawTrail = (c: CanvasRenderingContext2D, points: Point[], radius: number, color: string) => {
-    points.forEach((p, i) => {
-      const k = (i + 1) / points.length;
-      c.fillStyle = rgba(color, 0.3 * k * k);
-      circle(c, p.x, p.y, radius * (0.35 + 0.65 * k));
-    });
-  };
-
-  /** The pearly ball with its trail. `scale` and `lift` let an upper-layer ball look raised. */
-  const drawBall = (c: CanvasRenderingContext2D, ball: Ball, { now, trail, scale: size = 1, lift = 6 }: DrawBallOptions) => {
-    const { x, y } = ball.body.position;
-    const r = PHYSICS.ballRadius * size;
-    if (trail) drawTrail(c, trail, r, theme.magic);
-
-    // Contact shadow right under the ball, and a softer one cast down-right.
-    const contact = c.createRadialGradient(x + 2, y + 4, 1, x + 2, y + 4, r * 1.1);
-    contact.addColorStop(0, rgba(theme.outline, 0.4));
-    contact.addColorStop(1, rgba(theme.outline, 0));
-    c.fillStyle = contact;
-    circle(c, x + 2, y + 4, r * 1.1);
-
-    // Pearly ball, lit from the top-left, with the table's colour reflected underneath.
-    dropShadow(c, lift, 0.35);
-    const g = c.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r);
-    g.addColorStop(0, WHITE);
-    g.addColorStop(0.5, '#f3eefc');
-    g.addColorStop(0.85, '#c9c2de');
-    g.addColorStop(1, '#a39cbd');
-    c.fillStyle = g;
-    circle(c, x, y, r);
-    noGlow(c);
-    c.strokeStyle = rgba(mix(theme.bgBottom, theme.accent, 0.3), 0.7);
-    c.lineWidth = 2.5;
-    c.beginPath();
-    c.arc(x, y, r - 1.5, Math.PI * 0.15, Math.PI * 0.85);
-    c.stroke();
-    c.lineWidth = 2;
-    theme.walls.slice(0, 3).forEach((w, i) => {
-      const a = now / 700 + (i * TAU) / 3;
-      c.strokeStyle = rgba(w, 0.55);
-      c.beginPath();
-      c.arc(x, y, r - 2, a, a + 0.9);
-      c.stroke();
-    });
-    c.strokeStyle = rgba(theme.outline, 0.45);
-    c.lineWidth = 1;
-    circle(c, x, y, r, false);
-    c.fillStyle = rgba(WHITE, 0.95);
-    circle(c, x - r * 0.38, y - r * 0.42, r * 0.22);
-  };
-
   /** Every lower-layer ball in play (`live` or `captured`), each with its own trail. */
   const drawBalls = (world: World, now: number) => {
     const drawn = ballsDrawnByCore(world);
@@ -1295,39 +1103,6 @@ export function createRenderer(
   };
 
   // ---------- HUD and overlays ----------
-
-  const bar = (
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    k: number,
-    colors: string[],
-    pulse = 0,
-    c: CanvasRenderingContext2D = ctx,
-  ) => {
-    c.fillStyle = rgba(theme.outline, 0.14);
-    c.beginPath();
-    c.roundRect(x, y, w, h, h / 2);
-    c.fill();
-    if (k > 0) {
-      const g = c.createLinearGradient(x, 0, x + w, 0);
-      colors.forEach((color, i) => g.addColorStop(colors.length === 1 ? 0 : i / (colors.length - 1), color));
-      if (pulse > 0) glow(c, colors[colors.length - 1]!, 6 + 8 * pulse, 0.8);
-      c.fillStyle = g;
-      c.beginPath();
-      c.roundRect(x, y, Math.max(h, w * Math.min(1, k)), h, h / 2);
-      c.fill();
-      noGlow(c);
-      c.fillStyle = rgba(WHITE, 0.5);
-      c.fillRect(x + h / 2, y + 1.5, Math.max(0, w * Math.min(1, k) - h), 1.5);
-    }
-    c.strokeStyle = rgba(theme.outline, 0.35);
-    c.lineWidth = 1;
-    c.beginPath();
-    c.roundRect(x, y, w, h, h / 2);
-    c.stroke();
-  };
 
   const drawHud = (world: World, now: number) => {
     const { game, charge } = world;
@@ -1398,48 +1173,6 @@ export function createRenderer(
       ctx.lineWidth = 1;
       circle(ctx, bx, by, 6, false);
     }
-  };
-
-  /** A rounded card in the middle of the table. Lines are [text, size, weight, colour]. */
-  const card = (lines: CardLine[], symbol: SymbolKind | null, now: number, alpha = 1, c: CanvasRenderingContext2D = ctx) => {
-    c.globalAlpha = alpha;
-    c.fillStyle = rgba(theme.outline, 0.35);
-    c.fillRect(0, 0, TABLE.width, TABLE.height);
-
-    const cw = 420;
-    const ch = 70 + lines.reduce((sum, [, size]) => sum + size * 1.6, 0) + (symbol ? 60 : 0);
-    const cx = TABLE.centerX - cw / 2;
-    const cy = 430 - ch / 2;
-    glow(c, theme.accent, 24, 0.6);
-    c.fillStyle = rgba(WHITE, 0.95);
-    c.beginPath();
-    c.roundRect(cx, cy, cw, ch, 22);
-    c.fill();
-    noGlow(c);
-    const border = c.createLinearGradient(cx, 0, cx + cw, 0);
-    theme.walls.forEach((w, i) => border.addColorStop(i / Math.max(1, theme.walls.length - 1), w));
-    c.strokeStyle = border;
-    c.lineWidth = 5;
-    c.stroke();
-
-    let y = cy + 36;
-    if (symbol) {
-      drawSymbol(c, symbol, TABLE.centerX, y + 16, 30, Math.sin(now / 300) * 0.1);
-      y += 60;
-    }
-    for (const [value, size, weight, color] of lines) {
-      y += size * 0.8;
-      c.fillStyle = color;
-      text(value, TABLE.centerX, y, size, 'center', weight, 0, c);
-      y += size * 0.8;
-    }
-    // A few hearts around the card.
-    for (let i = 0; i < 6; i++) {
-      const a = now / 1200 + (i * TAU) / 6;
-      c.fillStyle = rgba(theme.walls[i % theme.walls.length]!, 0.8);
-      drawSymbol(c, i % 2 ? 'heart' : 'sparkle', TABLE.centerX + Math.cos(a) * (cw / 2 + 4), 430 + Math.sin(a) * (ch / 2 + 4), 7);
-    }
-    c.globalAlpha = 1;
   };
 
   const blink = (now: number) => mix(theme.text, WHITE, 0.25 + 0.25 * Math.sin(now / 300));
@@ -1528,22 +1261,6 @@ export function createRenderer(
   };
 
   // ---------- draw hooks (src/render/hooks.ts) ----------
-
-  /** The helpers handed to hooks as `frame.kit`. */
-  const kit: Kit = {
-    glow,
-    noGlow,
-    dropShadow,
-    line,
-    circle,
-    text: (c, value, x, y, size, align, weight, outline) => text(value, x, y, size, align, weight, outline, c),
-    candyPath,
-    bar: (c, x, y, w, h, k, colors, pulse) => bar(x, y, w, h, k, colors, pulse, c),
-    card: (c, lines, symbol, now, alpha) => card(lines, symbol, now, alpha, c),
-    popup,
-    burst,
-    drawBall,
-  };
 
   const runHooks = (list: DrawHook[], c: CanvasRenderingContext2D, frame: DrawFrame) => {
     for (const hook of list) {
