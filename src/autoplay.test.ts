@@ -10,12 +10,17 @@ import { FEATURES } from './features/index';
 import { parseDifficulty } from './difficulty';
 import { LEVELS, targetFor } from './levels';
 import { NO_CONTROLS, World, type Controls } from './world';
+import { missionPlay, missions } from './missions-feature';
 
 const FPS = 60;
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const MINUTES = Number(env.MINUTES ?? 6);
 /** `DIFFICULTY=easy|normal|hard` (issue 2b): whose targets the report measures against. Default normal. */
 const DIFFICULTY = parseDifficulty(env.DIFFICULTY);
+/** `NO_MISSIONS=1` (issue 3a): play without the missions feature, to compare points per minute. */
+const PLAYED = env.NO_MISSIONS ? FEATURES.filter((f) => f !== missions) : FEATURES;
+/** The door-shut run's level points before each step. */
+const HELD = -1e9;
 
 /** A simple bot: flips the near flipper as the ball arrives, launches with a random pull. */
 function bot(world: World, state: { hold: number; side: 'left' | 'right' | null; pull: number; cool?: number }, rnd: () => number): Controls {
@@ -54,7 +59,7 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
   for (let level = 0; level < LEVELS.length; level++) {
     // (a) scoring rate and drains with the door closed.
     const toyCount = { shots: {} as Record<string, number>, frames: 0 };
-    const w = new World(0, [...FEATURES, toyCounter(level, toyCount)]);
+    const w = new World(0, [...PLAYED, toyCounter(level, toyCount)]);
     w.jumpToLevel(level);
     const s = { hold: 0, side: null as 'left' | 'right' | null, pull: 0 };
     let drains = 0;
@@ -63,12 +68,13 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
     const frames = MINUTES * 60 * FPS;
     const target = targetFor(LEVELS[level]!, DIFFICULTY);
     for (let i = 0; i < frames; i++) {
-      // Keep the door shut and the game going: the level points are held at 0 (and counted
-      // here), so the door never opens and the bot stays on this level for the whole run.
-      w.game.levelScore = 0;
+      // Keep the door shut and the game going: the level points are held far below 0 (and counted
+      // here), so the door never opens and the bot stays on this level for the whole run. (Issue
+      // 3a: not at 0, or one big award, a mission set's 5,000 on Buttercup, opens the door.)
+      w.game.levelScore = HELD;
       const before = w.game.ballsLeft;
       w.step(bot(w, s, rnd));
-      points += w.game.levelScore;
+      points += w.game.levelScore - HELD;
       if (w.game.ballsLeft < before) drains++;
       ramps += w.takeEvents().filter((e) => e === 'ramp').length;
       w.game.ballsLeft = 3;
@@ -123,9 +129,23 @@ interface Run {
   toys: { shots: Record<string, number>; frames: number };
 }
 
-/** Counts shots (issue 1b's toys) and frames while the world is on `level`. */
+/**
+ * Counts shots (issue 1b's toys) and frames while the world is on `level`. Also (issue 3a) the
+ * missions done, as `mission1`..`mission3`, and the multiballs started, as `multiballs`.
+ */
 function toyCounter(level: number, count: Run['toys']): Feature {
+  const add = (key: string) => (count.shots[key] = (count.shots[key] ?? 0) + 1);
+  let multiball = false;
   return {
+    onScore: (world, kind) => {
+      if (world.game.level !== level) return;
+      if (kind === 'mission') add(`mission${missionPlay(world).state.index}`);
+      if (kind === 'missionSet') add('mission3');
+    },
+    onSubstep: (world) => {
+      if (world.multiballActive && !multiball && world.game.level === level) add('multiballs');
+      multiball = world.multiballActive;
+    },
     onShot: (world, kind) => {
       if (world.game.level === level) count.shots[kind] = (count.shots[kind] ?? 0) + 1;
     },
@@ -148,4 +168,11 @@ const COLUMNS: { title: string; value: (run: Run) => string }[] = [
       ['spinnerStart', 'saucer', 'mover'].map((k) => (((r.toys.shots[k] ?? 0) * 60 * FPS) / Math.max(1, r.toys.frames)).toFixed(1)).join('/') },
   { title: 'mins-on-level', value: (r) => (r.toys.frames / 60 / FPS).toFixed(1) },
   { title: `target(${DIFFICULTY})`, value: (r) => String(r.target) },
+  { title: 'missions/10min(1,2,3)', value: (r) => ['mission1', 'mission2', 'mission3'].map((k) => per10(r, k)).join('/') },
+  { title: 'multiballs/10min', value: (r) => per10(r, 'multiballs') },
 ];
+
+/** Issue 3a: a door-shut count per 10 minutes on the level. */
+function per10(r: Run, key: string): string {
+  return (((r.toys.shots[key] ?? 0) * 10 * 60 * FPS) / Math.max(1, r.toys.frames)).toFixed(1);
+}
