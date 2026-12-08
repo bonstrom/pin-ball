@@ -35,8 +35,9 @@ const banner: DrawHook = (c, { world, theme, kit, now }) => {
   c.translate(cx, cy);
   c.scale(look.scale, look.scale);
 
-  const bw = 292;
-  const bh = 96;
+  // Narrower than the slot, so it stays clear of the drop targets on its right.
+  const bw = 262;
+  const bh = 92;
   kit.glow(c, theme.magic, 20, 0.8);
   c.fillStyle = rgba(WHITE, 0.92);
   c.beginPath();
