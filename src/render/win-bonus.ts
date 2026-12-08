@@ -24,8 +24,11 @@ export const WIN_CARD = { cx: TABLE.centerX, cy: CENTER_Y, w: BASE.w * SCALE, h:
 function drawWinCount(c: CanvasRenderingContext2D, f: DrawFrame, view: WinCountView): void {
   const { world, theme, kit, now } = f;
   const done = winCount.phase === 'done';
-  // Dim the table and the core's own win card behind.
-  c.fillStyle = rgba(theme.hud, 0.78);
+  // Cover the table and the cards behind (the core's win card, the board's, which waits).
+  const back = c.createLinearGradient(0, 0, 0, TABLE.height);
+  back.addColorStop(0, theme.bgTop);
+  back.addColorStop(1, theme.bgBottom);
+  c.fillStyle = back;
   c.fillRect(0, 0, TABLE.width, TABLE.height);
 
   const rows: CountUpRow[] = view.rows.map((r) => [r.label, '', r.points === null ? '' : fmt(r.points)]);
