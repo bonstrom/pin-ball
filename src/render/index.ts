@@ -9,12 +9,14 @@ import { rampsDrawing } from './ramps';
 import { toysDrawing } from './toys';
 import { multiballDrawing } from './multiball';
 import { scoringExtrasDrawing } from './scoring-extras';
+import { highScoresDrawing } from './high-scores';
 
 const DRAWINGS: Drawing[] = [
   rampsDrawing,
   toysDrawing,
   multiballDrawing,
   scoringExtrasDrawing,
+  highScoresDrawing,
 ];
 
 /** The hook arrays the renderer runs: `backdrop`, `underBall`, `overBall`, `hud`, `cards`. */

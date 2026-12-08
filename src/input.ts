@@ -7,7 +7,7 @@ export const SHORTCUT_KEYS: string[] = [
   'KeyP',
 ];
 
-const PLAY_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space', 'Enter'];
+const PLAY_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space', 'Enter', 'Backspace'];
 const isGameKey = (code: string) => PLAY_KEYS.includes(code) || SHORTCUT_KEYS.includes(code);
 const isLetter = (code: string) => /^Key[A-Z]$/.test(code);
 

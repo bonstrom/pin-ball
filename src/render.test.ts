@@ -262,4 +262,25 @@ describe('renderer', () => {
     expect(POPUP_SLOT.x + POPUP_SLOT.w).toBeLessThanOrEqual(TABLE.laneWallX);
     expect(POPUP_SLOT.y + POPUP_SLOT.h).toBeLessThan(TOUCH.flipperZoneY);
   });
+
+  it('draws the game over and win cards with 0 and 10 scores, and the initials entry', async () => {
+    const { board } = await import('./score-board');
+    const draw = await renderer();
+    const sample = Array.from({ length: 10 }, (_, i) => ({ initials: i === 9 ? '' : 'AB', score: 1000 - i, level: i % 6, won: i === 0, date: 'd' }));
+    const touch: TouchView = { enabled: true, isDown: () => false };
+    for (const table of [[], sample]) {
+      for (const status of ['gameOver', 'won'] as const) {
+        for (const phase of ['shown', 'entering', 'saved'] as const) {
+          const world = new World();
+          world.game.status = status;
+          world.game.score = 5000;
+          board.table = [...table];
+          board.phase = phase;
+          board.rank = phase === 'saved' ? 0 : -1;
+          draws(draw, world, 2, touch);
+        }
+      }
+    }
+    board.phase = 'idle';
+  });
 });
