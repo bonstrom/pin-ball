@@ -60,6 +60,9 @@ const DEFINED: Partial<Record<GameEvent, Note[]>> = {
   ],
   rampEnter: [note(C5, 0, 0.45, 'triangle', 0.7, C6), note(G5, 0.05, 0.4, 'sine', 0.4, G6)],
   ramp: [...arpeggio([G5, C6, E6], 0.07, 0.12, 'square', 0.4), note(G6, 0.21, 0.3, 'triangle', 0.8), note(C7, 0.21, 0.3, 'sine', 0.5)],
+  spinner: [note(2400, 0, 0.025, 'triangle', 0.3, 1800)],
+  saucer: [note(620, 0, 0.16, 'sine', 0.8, 160), note(300, 0.2, 0.06, 'triangle', 0.9, 900)],
+  mover: [note(E6, 0, 0.12, 'sine', 0.8), note(G6, 0.06, 0.12, 'sine', 0.7), note(C7, 0.12, 0.2, 'sine', 0.6)],
 };
 
 const SILENCE: Note[] = [];

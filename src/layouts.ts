@@ -130,6 +130,11 @@ const CIDER: Layout = (() => {
     rollovers: top.rollovers,
     walls: [...DEFLECTORS, ...top.walls],
     bumperStyle: 'apple',
+    // Toys (issue 1b): a spinner at the top of the right-hand lane, a saucer left of the apple
+    // tree, and a target sliding across the middle, between the bumpers and the banks.
+    spinners: [{ id: 'lane', x: 348, y: 132, angle: 0, width: 38 }],
+    saucers: [{ id: 'tree', x: 112, y: 172, r: 17, kick: pt(6.5, 2.5) }],
+    movers: [{ id: 'middle', path: [pt(140, 372), pt(415, 372)], periodMs: 5200, w: 46, h: 24 }],
   };
 })();
 

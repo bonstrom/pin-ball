@@ -43,6 +43,8 @@ describe('features', () => {
   it('every registered feature is a hook object, listed once', () => {
     for (const f of FEATURES) expect(typeof f).toBe('object');
     expect(new Set(FEATURES).size).toBe(FEATURES.length);
+    // No hit kind is handled twice: building a world would throw.
+    expect(() => new World()).not.toThrow();
   });
 
   it('builds the level, then serves the ball', () => {

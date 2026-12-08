@@ -194,6 +194,28 @@ describe('renderer', () => {
     draws(draw, world, 3);
   });
 
+  it('draws Cider with a ball held in the saucer, a spinning spinner and the moving target (issue 1b)', async () => {
+    const Matter = (await import('matter-js')).default;
+    const { toysOf } = await import('./toys');
+    const draw = await renderer();
+    const world = new World();
+    world.jumpToLevel(1);
+    world.game.status = 'playing';
+    const toys = toysOf(world);
+    const [spinner] = toys.spinners;
+    const [saucer] = toys.saucers;
+    expect(spinner && saucer && toys.movers.length).toBeTruthy();
+    // Drop the ball into the saucer, and a second one through the spinner.
+    Matter.Body.setPosition(world.ball, { x: saucer!.spec.x, y: saucer!.spec.y - 20 });
+    Matter.Body.setVelocity(world.ball, { x: 0, y: 2 });
+    world.addBall({ x: spinner!.spec.x, y: spinner!.spec.y - 30 }, { x: 0, y: 12 });
+    for (let i = 0; i < 12; i++) world.step(NO_CONTROLS);
+    expect(world.balls[0]!.state).toBe('captured');
+    expect(spinner!.omega).toBeGreaterThan(0);
+    draws(draw, world, 5);
+    expect(spinner!.omega).toBeGreaterThan(0);
+  });
+
   it('keeps the reserved HUD slots inside the top bar and apart from each other', async () => {
     const { HUD_SLOTS, POPUP_SLOT } = await import('./render/hooks');
     const slots = Object.entries(HUD_SLOTS);

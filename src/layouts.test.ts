@@ -5,6 +5,7 @@ import { FLIPPER, PHYSICS, TABLE } from './config';
 import { LAYOUTS } from './layouts';
 import { LEVELS } from './levels';
 import { CATEGORY, DOOR } from './table';
+import { moverPosition, toysOf } from './toys';
 import { NO_CONTROLS, World, type Controls } from './world';
 
 const { Body, Query } = Matter;
@@ -179,6 +180,47 @@ describe.each(LEVELS.map((l, i) => [i, l.pony] as const))('level %i (%s) table',
         expect(Query.point(solid, p).map((b) => b.label), `${ramp.id} exit at ${a}`).toEqual([]);
       }
       expect(Query.point(solid, { x, y })).toEqual([]);
+    }
+  });
+
+  it('a saucer kick lands the ball in open table, not in a drain lane (issue 1b)', () => {
+    for (const saucer of LAYOUTS[level]!.saucers ?? []) {
+      const world = levelWorld(level);
+      const ball = world.balls[0]!;
+      place(world, saucer.x, saucer.y - 20, 0, 2);
+      expect(run(world, 30, {}, () => ball.state === 'captured'), saucer.id).toBe(true);
+      expect(run(world, 120, {}, () => ball.state === 'live'), saucer.id).toBe(true);
+      for (let i = 0; i < 45; i++) {
+        world.step(NO_CONTROLS);
+        const { x, y } = world.ball.position;
+        const where = `${saucer.id} frame ${i}: ${x.toFixed(0)},${y.toFixed(0)}`;
+        expect(x > TABLE.left && x < TABLE.laneWallX && y > 0 && y < 640, where).toBe(true);
+      }
+      expect(ball.state, saucer.id).toBe('live');
+      expect(Math.hypot(world.ball.position.x - saucer.x, world.ball.position.y - saucer.y), saucer.id).toBeGreaterThan(saucer.r);
+    }
+  });
+
+  it('moving targets keep 30 px from every wall and solid element along their whole path (issue 1b)', () => {
+    const world = levelWorld(level);
+    const toys = toysOf(world);
+    const own = new Set<Matter.Body>(toys.movers.map((m) => m.body));
+    const solid = world.engine.world.bodies.filter((b) => !b.isSensor && b.label !== 'ball' && !own.has(b));
+    const CLEAR = 30;
+    for (const { spec } of toys.movers) {
+      for (let t = 0; t < spec.periodMs; t += spec.periodMs / 60) {
+        const c = moverPosition(spec, t);
+        for (let dx = -spec.w / 2 - CLEAR; dx <= spec.w / 2 + CLEAR; dx += 3)
+          for (let dy = -spec.h / 2 - CLEAR; dy <= spec.h / 2 + CLEAR; dy += 3) {
+            // Points within CLEAR of the target's outline (a rectangle grown by CLEAR, corners rounded).
+            const ox = Math.max(0, Math.abs(dx) - spec.w / 2);
+            const oy = Math.max(0, Math.abs(dy) - spec.h / 2);
+            if (Math.hypot(ox, oy) > CLEAR) continue;
+            const p = { x: c.x + dx, y: c.y + dy };
+            const hit = Query.point(solid, p);
+            expect(hit.length, `${spec.id} at ${c.x.toFixed(0)},${c.y.toFixed(0)}: ${hit[0]?.label} at ${p.x},${p.y}`).toBe(0);
+          }
+      }
     }
   });
 
