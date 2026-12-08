@@ -87,7 +87,6 @@ export const BALLS_PER_GAME = 3;
  * (once per ball). About 1.5 s of it goes on the trip up the lane.
  */
 export const BALL_SAVE_MS = 10000;
-export const HIGH_SCORE_KEY = 'pinball.highScore';
 
 export const PERF = {
   /**

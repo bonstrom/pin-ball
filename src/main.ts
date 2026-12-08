@@ -1,50 +1,20 @@
-import { HIGH_SCORE_KEY, TABLE } from './config';
+import { TABLE } from './config';
 import { readControls } from './controls';
-import { togglePause, win } from './game-state';
+import { applyDevSettings } from './dev';
+import { togglePause } from './game-state';
 import { Input } from './input';
 import { PerfRecorder, perfRequested } from './perf';
 import { startPerfOverlay } from './perf-overlay';
 import { createRenderer, startLoop } from './render';
 import { audioLatencyMs, play, unlockAudio } from './sound';
+import { loadHighScore, saveHighScore } from './storage';
 import { TouchInput } from './touch';
 import { World } from './world';
 
-// Storage can be unavailable (privacy modes); the game still works without it.
-function loadHighScore(): number {
-  try {
-    return Number(localStorage.getItem(HIGH_SCORE_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveHighScore(score: number): void {
-  try {
-    localStorage.setItem(HIGH_SCORE_KEY, String(score));
-  } catch {
-    // Ignore: the score just won't persist.
-  }
-}
-
 const world = new World(loadHighScore());
 
-// Dev only, for testing and screenshots:
-//   ?level=N (1-6) starts on that level;  &score=N sets the score;  &door=open opens the door;
-//   &magic=full fills the magic meter;  &demo=won|over|transition|paused shows that screen.
-if (import.meta.env.DEV) {
-  const params = new URLSearchParams(location.search);
-  const level = Number(params.get('level'));
-  if (level >= 1) world.jumpToLevel(level - 1);
-  const score = Number(params.get('score'));
-  if (score > 0) world.game.score = world.game.levelScore = score;
-  if (params.get('door') === 'open') world.forceDoorOpen();
-  if (params.get('magic') === 'full') world.charge.value = world.charge.threshold;
-  const demo = params.get('demo');
-  if (demo === 'won') win(world.game);
-  else if (demo === 'over') world.game.status = 'gameOver';
-  else if (demo === 'paused') togglePause(world.game);
-  else if (demo === 'transition') world.transition = { toLevel: Math.min(5, world.game.level + 1), untilMs: Infinity };
-}
+// Dev only, for testing and screenshots: the URL settings in src/dev.ts.
+if (import.meta.env.DEV) applyDevSettings(world, location.search);
 let savedHighScore = world.game.highScore;
 
 /** Aiming was started by tapping the sparkle spawn; it stays on until the next tap fires. */

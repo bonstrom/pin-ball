@@ -28,8 +28,11 @@ const note = (hz: number, at: number, dur: number, type: OscillatorType = 'sine'
 const arpeggio = (notes: number[], step: number, dur: number, type: OscillatorType = 'triangle', volume = 1) =>
   notes.map((hz, i) => note(hz, i * step, dur, type, volume));
 
-/** Cute chimes and jingles, built from short notes. */
-export const SOUNDS: Record<GameEvent, Note[]> = {
+/**
+ * Cute chimes and jingles, built from short notes. A `Partial` record: an event without an entry
+ * here is silent (see `SOUNDS`), so a new `GameEvent` never breaks the build of another branch.
+ */
+const DEFINED: Partial<Record<GameEvent, Note[]>> = {
   bumper: [note(C6, 0, 0.07, 'triangle'), note(E6, 0.035, 0.1, 'sine', 0.8)],
   slingshot: [note(660, 0, 0.06, 'triangle', 0.8, 880)],
   target: [note(G6, 0, 0.09, 'sine'), note(C7, 0.05, 0.12, 'sine', 0.7)],
@@ -56,6 +59,13 @@ export const SOUNDS: Record<GameEvent, Note[]> = {
     ...arpeggio([C7, E7, C7, E7], 0.08, 0.08, 'sine', 0.4).map((n): Note => [n[0], n[1], n[2] + 1.3, n[3], n[4], n[5]]),
   ],
 };
+
+const SILENCE: Note[] = [];
+
+/** The notes for every event; an event missing from the table above gets the silent default `[]`. */
+export const SOUNDS: Readonly<Record<GameEvent, Note[]>> = new Proxy(DEFINED as Record<GameEvent, Note[]>, {
+  get: (target, event: string) => target[event as GameEvent] ?? SILENCE,
+});
 
 /** Overall loudness of one note at full volume. */
 const VOLUME = 0.07;
