@@ -134,7 +134,8 @@ describe("Buttercup's ramp", () => {
       let deepest = Infinity;
       run(world, 40, events, () => {
         deepest = Math.min(deepest, ball.body.position.y);
-        return false;
+        // Stop once it is back out below the mouth (further down it meets the slingshot).
+        return deepest < MOUTH.y - 10 && ball.body.position.y > MOUTH.y + 20;
       });
       // It got into the mouth, then came back out below it, heading down.
       expect(deepest, `speed ${speed}`).toBeLessThan(MOUTH.y - 10);
@@ -159,18 +160,21 @@ describe("Buttercup's ramp", () => {
     expect(up(SPEC.minSpeed - 1)).toBe(false);
   });
 
-  it('a ball on the rail passes over a bumper without hitting or scoring it', () => {
+  it('a ball on the rail passes over the playfield without hitting or scoring anything', () => {
     const world = playing();
     const ball = world.balls[0]!;
-    const bumper = world.table.bumpers[0]!;
+    // Since issue 2a the rail goes around the bumpers (they stay visible) but still crosses the
+    // right deflector, the bank's lane and open table: anything solid down on the playfield.
+    const below = world.engine.world.bodies.filter(
+      (b) => b.collisionFilter.category !== CATEGORY.RAIL && b.collisionFilter.category !== CATEGORY.SENSOR_UPPER && !b.isSensor && b !== ball.body,
+    );
     aimAtMouth(ball, 20);
-    let closest = Infinity;
+    let over = 0;
     run(world, 4 * 60, [], () => {
-      if (ball.layer === 'upper') closest = Math.min(closest, dist(ball.body.position, bumper));
+      if (ball.layer === 'upper' && Matter.Query.point(below, ball.body.position).length > 0) over++;
       return world.shots.ramp !== undefined;
     });
-    // The rail runs right over the bumper.
-    expect(closest).toBeLessThan(bumper.r);
+    expect(over).toBeGreaterThan(0);
     expect(world.shots.bumper).toBeUndefined();
     expect(world.game.score).toBe(POINTS.ramp);
   });
@@ -189,7 +193,8 @@ describe("Buttercup's ramp", () => {
     let highest = Infinity;
     run(world, 20, events, () => {
       highest = Math.min(highest, bullet.position.y);
-      return false;
+      // Stop once it is back out below the mouth (further down it meets the slingshot).
+      return highest < MOUTH.y - 10 && bullet.position.y > MOUTH.y;
     });
     const [, apex] = rampsOf(world)[0]!.mouth;
     expect(highest).toBeGreaterThan(apex.y);
@@ -303,9 +308,37 @@ describe("Buttercup's ramp", () => {
     expect(world.balls[0]!.layer).toBe('upper');
     world.jumpToLevel(1);
     expect(world.balls[0]!.layer).toBe('lower');
-    expect(rampsOf(world)).toEqual([]);
+    // The new table's own ramps (issue 2a gave every table one), none left from Buttercup's.
+    expect(rampsOf(world).map((r) => r.spec)).toEqual(LAYOUTS[1]!.ramps ?? []);
     run(world, 30);
     expect(world.balls[0]!.layer).toBe('lower');
+  });
+
+  it('two rails that cross (Crystal, issue 2a): a ball on each rides through the crossing', () => {
+    const CRYSTAL = 3;
+    const world = playing();
+    world.jumpToLevel(CRYSTAL);
+    world.game.status = 'playing';
+    const specs = LAYOUTS[CRYSTAL]!.ramps!;
+    expect(specs).toHaveLength(2);
+    const balls = specs.map((spec, i) => {
+      const d = unit(spec.entry.direction);
+      const at = { x: (spec.entry.a.x + spec.entry.b.x) / 2 - d.x * 30, y: (spec.entry.a.y + spec.entry.b.y) / 2 - d.y * 30 };
+      const ball = i === 0 ? world.balls[0]! : world.addBall(at);
+      Body.setPosition(ball.body, at);
+      Body.setVelocity(ball.body, { x: d.x * 20, y: d.y * 20 });
+      return ball;
+    });
+    run(world, 10);
+    for (const ball of balls) expect(ball.layer).toBe('upper');
+    let slowest = Infinity;
+    // Well under the 2 s stall that would move a stuck ball to the exit.
+    const frames = run(world, 90, [], () => {
+      for (const ball of balls) if (ball.layer === 'upper') slowest = Math.min(slowest, Math.hypot(ball.body.velocity.x, ball.body.velocity.y));
+      return specs.every((spec) => world.shots.ramp?.[spec.id] === 1);
+    });
+    expect(frames).toBeLessThan(90);
+    expect(slowest).toBeGreaterThan(RAIL.minSpeed - 1);
   });
 
   it('?ramp=1 serves the ball into the mouth fast enough to go up', () => {

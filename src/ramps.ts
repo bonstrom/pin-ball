@@ -44,6 +44,11 @@ export const RAIL = {
   centring: 0.3,
   /** A ball that has not moved on along the rail for this long is moved to the exit. */
   stallMs: 2000,
+  /**
+   * Where two rails cross, each one's walls are left out within this distance of the other's
+   * centre line (issue 2a), so a ball riding one passes through the other.
+   */
+  crossingGap: PHYSICS.ballRadius + 15,
 } as const;
 
 /** A ramp of the current table, with its measured centre line. */
@@ -114,12 +119,19 @@ function segment(a: Point, b: Point, width: number, options: Matter.IChamferable
   });
 }
 
-/** One rail wall as a single compound body, so the broadphase sees one body, not dozens. */
-function railWall(points: Point[], id: string): Matter.Body {
+/**
+ * One rail wall as a single compound body, so the broadphase sees one body, not dozens. Where
+ * another ramp's rail crosses it (issue 2a), the wall is left open: every rail wall is in
+ * `RAIL`, so a ball riding the other rail would otherwise hit it. The ride keeps the ball on
+ * its own centre line, and the drawing still shows both rails whole.
+ */
+function railWall(points: Point[], id: string, others: readonly Measured[]): Matter.Body {
   const filter = { category: CATEGORY.RAIL, mask: 0xffffffff, group: 0 };
+  const open = (a: Point, b: Point) =>
+    others.some((path) => nearest(path, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }).dist < RAIL.crossingGap);
   const parts = points
     .slice(1)
-    .map((b, i) => segment(points[i]!, b, RAIL.wallWidth, { label: `rail:${id}`, collisionFilter: filter }));
+    .flatMap((b, i) => (open(points[i]!, b) ? [] : [segment(points[i]!, b, RAIL.wallWidth, { label: `rail:${id}`, collisionFilter: filter })]));
   return Body.create({ parts, isStatic: true, label: `rail:${id}`, collisionFilter: filter });
 }
 
@@ -139,7 +151,8 @@ function buildRamps(world: World): void {
         label: `ramp-entry:${id}`,
       }),
     );
-    for (const side of ramp.rails) world.addBody(railWall(side, id));
+    const others = ramps.filter((r) => r !== ramp).map((r) => r.path);
+    for (const side of ramp.rails) world.addBody(railWall(side, id, others));
     world.addBody(
       Bodies.circle(exit.at.x, exit.at.y, 12, {
         isStatic: true,
