@@ -84,6 +84,8 @@ startLoop(
     const controls = readControls(input, touch, touchAiming, spacePressed || shotPressed);
     world.step(controls);
     clearLatches();
+    // A flipper press skips the ball bonus count-up (issue 1d); read after the step, off the flipper path.
+    if (world.serveHeld && ((controls.left && !flippersBefore.left) || (controls.right && !flippersBefore.right))) world.skipHold();
     // Fired, or aiming was cancelled (level change, blur).
     if (!world.aim.active) touchAiming = false;
     for (const event of world.takeEvents()) {

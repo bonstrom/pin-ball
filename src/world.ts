@@ -49,7 +49,14 @@ export type GameEvent =
   | 'launch'
   | 'doorOpen'
   | 'levelUp'
-  | 'victory';
+  | 'victory'
+  | 'skillShot'
+  | 'combo2'
+  | 'combo3'
+  | 'combo4'
+  | 'combo5'
+  | 'bonusTick'
+  | 'bonusDone';
 
 /** The pause between the ball going through the door and the next table appearing. */
 export interface Transition {

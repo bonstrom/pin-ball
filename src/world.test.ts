@@ -1,7 +1,7 @@
 /** Headless physics checks of the whole simulation. */
 import Matter from 'matter-js';
 import { describe, expect, it } from 'vitest';
-import { BALL_SAVE_MS, BULLET, CHARGE_THRESHOLD, TABLE } from './config';
+import { BALL_BONUS, BALL_SAVE_MS, BULLET, CHARGE_THRESHOLD, POINTS, TABLE } from './config';
 import { togglePause } from './game-state';
 import { FINAL_LEVEL, LEVELS } from './levels';
 import { ballsDrawnByCore } from './render/hooks';
@@ -354,7 +354,8 @@ describe('world', () => {
       run(world, Math.ceil(TRANSITION_MS / (1000 / 60)) + 1);
       expect(world.transition).toBeNull();
       expect(world.table).not.toBe(table);
-      expect(world.game).toMatchObject({ level: 1, levelScore: 0, doorOpen: false, status: 'ready', score, ballsLeft: 4 });
+      // Plus the ball bonus (issue 1d) for the one bumper hit that opened the door, at level 1's ×1.
+      expect(world.game).toMatchObject({ level: 1, levelScore: 0, doorOpen: false, status: 'ready', score: score + BALL_BONUS.bumper, ballsLeft: 4 });
       expect(world.ballOnPlunger).toBe(true);
       expect(world.doorPassable).toBe(false);
     });
@@ -556,6 +557,198 @@ describe('world', () => {
       world.removeBall(second);
       expect(second.state).toBe('parked');
       expect(ballsDrawnByCore(world)).toEqual([]);
+    });
+  });
+
+  describe('scoring extras (issue 1d)', () => {
+    const recordEvents = (world: World) => {
+      const events: GameEvent[] = [];
+      return { events, each: () => events.push(...world.takeEvents()) };
+    };
+    /** Adds bumper and target hits by the first ball to the ball bonus tally (no points scored). */
+    const tally = (world: World, bumpers: number, targets: number) => {
+      const ball = world.balls[0]!;
+      for (let i = 0; i < bumpers; i++) world.shot('bumper', '0', ball);
+      for (let i = 0; i < targets; i++) world.shot('target', '0:0', ball);
+    };
+
+    it('a real plunger launch on Buttercup wins the skill shot on the lit lane', () => {
+      const world = new World();
+      expect(LEVELS[0]!.pony).toBe('Buttercup');
+      const { events, each } = recordEvents(world);
+      run(world, 30);
+      // 35 frames of pull reaches lane 0, the first ball's lit lane (see the sweep in skill-shot.test.ts).
+      run(world, 35, { down: true });
+      run(world, 60 * 6, {}, each);
+      expect(world.shots.skillShot?.['']).toBe(1);
+      expect(events).toContain('skillShot');
+      expect(world.game.score).toBeGreaterThanOrEqual(POINTS.skillShot);
+    });
+
+    it('no skill shot after a flipper touch', () => {
+      for (const flip of [false, true]) {
+        const world = new World();
+        world.game.status = 'playing';
+        if (flip) {
+          placeBall(world, 210, 760);
+          run(world, 20);
+          expect(world.ballFlipped).toBe(true);
+        }
+        // Drop the ball through lane 0 from above.
+        const lane = world.table.rollovers[0]!;
+        placeBall(world, lane.x, lane.y - 30, 0, 4);
+        run(world, 20);
+        expect(world.shots.rollover?.['0'], `flip ${flip}`).toBe(1);
+        expect(world.shots.skillShot?.[''] ?? 0, `flip ${flip}`).toBe(flip ? 0 : 1);
+      }
+    });
+
+    it('the ball bonus is paid on a drain, counted up while the next serve waits; a flipper press skips it', () => {
+      const world = new World();
+      world.game.status = 'playing';
+      tally(world, 3, 2);
+      const score = world.game.score;
+      const { events, each } = recordEvents(world);
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30, {}, each);
+      expect(world.game.ballsLeft).toBe(2);
+      expect(world.game.score).toBe(score + 3 * BALL_BONUS.bumper + 2 * BALL_BONUS.target);
+      expect(world.serveHeld).toBe(true);
+      run(world, Math.ceil(BALL_BONUS.countMs / (1000 / 60)), {}, each);
+      expect(events.filter((e) => e === 'bonusTick')).toHaveLength(BALL_BONUS.ticks - 1);
+      expect(events).toContain('bonusDone');
+      expect(world.serveHeld).toBe(true);
+      world.skipHold();
+      expect(world.serveHeld).toBe(false);
+      expect(world.ballOnPlunger).toBe(true);
+
+      // Untouched, the hold ends by itself; an empty tally holds nothing.
+      tally(world, 1, 0);
+      world.game.status = 'playing';
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.serveHeld).toBe(true);
+      run(world, Math.ceil(BALL_BONUS.holdMs / (1000 / 60)));
+      expect(world.serveHeld).toBe(false);
+      expect(world.ballOnPlunger).toBe(true);
+      world.game.ballsLeft = 3;
+      world.game.status = 'playing';
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.game.ballsLeft).toBe(2);
+      expect(world.serveHeld).toBe(false);
+      expect(world.ballOnPlunger).toBe(true);
+    });
+
+    it('no ball bonus on a ball save: the tally stays for the rest of the turn', () => {
+      const world = new World();
+      launchBall(world, 60);
+      run(world, 60);
+      expect(world.ballSaveActive).toBe(true);
+      tally(world, 4, 0);
+      const score = world.game.score;
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.ballSaves).toBe(1);
+      expect(world.game.score).toBe(score);
+      expect(world.serveHeld).toBe(false);
+      // The turn goes on; its drain pays all four.
+      world.game.status = 'playing';
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.game.score).toBe(score + 4 * BALL_BONUS.bumper);
+    });
+
+    it('through a door the bonus is paid at the multiplier of the level being left, with no hold', () => {
+      const world = new World();
+      world.jumpToLevel(1);
+      world.game.status = 'playing';
+      world.forceDoorOpen();
+      tally(world, 2, 1);
+      const score = world.game.score;
+      world.ballFlipped = true;
+      placeBall(world, DOOR.x, 70, 0, -14);
+      run(world, 20);
+      expect(world.transition).toMatchObject({ toLevel: 2 });
+      const bonus = (2 * BALL_BONUS.bumper + BALL_BONUS.target) * LEVELS[1]!.multiplier;
+      expect(world.game.score).toBe(score + bonus);
+      expect(world.serveHeld).toBe(false);
+      run(world, Math.ceil(TRANSITION_MS / (1000 / 60)) + 1);
+      expect(world.game.level).toBe(2);
+      // The new level starts with an empty tally: a drain there pays nothing.
+      const before = world.game.score;
+      world.game.status = 'playing';
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.game.score).toBe(before);
+    });
+
+    it('the bonus of the last ball is added before game over and counts for the high score', () => {
+      const world = new World();
+      world.game.status = 'playing';
+      world.game.ballsLeft = 1;
+      tally(world, 5, 0);
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.game.status).toBe('gameOver');
+      expect(world.game.score).toBe(5 * BALL_BONUS.bumper);
+      expect(world.game.highScore).toBe(5 * BALL_BONUS.bumper);
+      expect(world.serveHeld).toBe(false);
+    });
+
+    it('the bonus can open the door', () => {
+      const world = new World();
+      world.game.status = 'playing';
+      world.game.levelScore = LEVELS[0]!.target - 10;
+      tally(world, 1, 0);
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.game.doorOpen).toBe(true);
+      expect(world.doorPassable).toBe(true);
+    });
+
+    it('the final star pays the bonus before the win', () => {
+      const world = new World();
+      world.jumpToLevel(FINAL_LEVEL);
+      world.game.status = 'playing';
+      world.forceDoorOpen();
+      tally(world, 1, 1);
+      const score = world.game.score;
+      world.ballFlipped = true;
+      const { x, y } = DOOR.finalTarget;
+      placeBall(world, x, y + 60, 0, -12);
+      run(world, 15);
+      expect(world.game.status).toBe('won');
+      expect(world.game.score).toBe(score + (BALL_BONUS.bumper + BALL_BONUS.target) * LEVELS[FINAL_LEVEL]!.multiplier);
+    });
+
+    it('combos chain the combo kinds of every issue, made by a ball; bullets count for nothing', () => {
+      const world = new World();
+      world.game.status = 'playing';
+      const ball = world.balls[0]!;
+      const { events, each } = recordEvents(world);
+      for (const kind of ['bank', 'ramp', 'spinnerStart', 'saucer', 'mover', 'mover']) {
+        world.shot(kind, '0', ball);
+        run(world, 30, {}, each);
+      }
+      // Steps 2, 3, 4, 5, 5 at level 1's ×1.
+      expect(world.shots.combo).toEqual({ '2': 1, '3': 1, '4': 1, '5': 2 });
+      expect(world.game.score).toBe(POINTS.combo * (2 + 3 + 4 + 5 + 5));
+      expect(events.filter((e) => e.startsWith('combo'))).toEqual(['combo2', 'combo3', 'combo4', 'combo5', 'combo5']);
+      // Not a combo kind, or too slow: no combo.
+      world.shot('spinner', '0', ball);
+      run(world, 60 * 5);
+      world.shot('bank', '0', ball);
+      expect(world.shots.combo!['2']).toBe(1);
+      // A bullet's shots neither combo nor add to the bonus tally.
+      const score = world.game.score;
+      world.shot('bank', '0', null);
+      world.shot('bumper', '0', null);
+      expect(world.game.score).toBe(score);
+      // The drain pays the five combos made by the ball (and nothing for the bullet's bumper).
+      placeBall(world, TABLE.centerX, 860);
+      run(world, 30);
+      expect(world.game.score).toBe(score + 5 * BALL_BONUS.combo);
     });
   });
 });
