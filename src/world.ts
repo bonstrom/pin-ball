@@ -54,7 +54,9 @@ export type GameEvent =
   | 'ramp'
   | 'spinner'
   | 'saucer'
-  | 'mover';
+  | 'mover'
+  | 'multiballStart'
+  | 'multiballEnd';
 
 /** The pause between the ball going through the door and the next table appearing. */
 export interface Transition {

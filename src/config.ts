@@ -119,3 +119,17 @@ export const TOUCH = {
   /** Below this, a touch in the plunger lane works the plunger. */
   plungerZoneY: 560,
 } as const;
+
+/** Multiball (issue 1c): 3 balls, double points, a short grace period that re-launches drains. */
+export const MULTIBALL = {
+  /** Balls in play during a multiball. */
+  balls: 3,
+  /** Extra balls leave the plunger lane one after another, at least this far apart. */
+  launchGapMs: 600,
+  /** Fixed launch speed of an extra ball: a strong plunger shot that goes over the dome. */
+  launchSpeed: 26,
+  /** For this long after the start, a drained ball is put back in the lane and re-launched for free. */
+  graceMs: 8000,
+  /** Score multiplier while a multiball runs (`world.setMultiplier('multiball', …)`). */
+  multiplier: 2,
+} as const;

@@ -63,6 +63,8 @@ const DEFINED: Partial<Record<GameEvent, Note[]>> = {
   spinner: [note(2400, 0, 0.025, 'triangle', 0.3, 1800)],
   saucer: [note(620, 0, 0.16, 'sine', 0.8, 160), note(300, 0.2, 0.06, 'triangle', 0.9, 900)],
   mover: [note(E6, 0, 0.12, 'sine', 0.8), note(G6, 0.06, 0.12, 'sine', 0.7), note(C7, 0.12, 0.2, 'sine', 0.6)],
+  multiballStart: [...arpeggio([C5, E5, G5, C6, E6, G6], 0.065, 0.16, 'square', 0.4), note(C7, 0.39, 0.4, 'triangle', 0.8, E7)],
+  multiballEnd: [note(G6, 0, 0.3, 'sine', 0.5, E6), note(E6, 0.16, 0.3, 'sine', 0.45, C6), note(C6, 0.32, 0.5, 'sine', 0.4, G5)],
 };
 
 const SILENCE: Note[] = [];

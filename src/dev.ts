@@ -5,10 +5,12 @@
  *
  *   ?level=N (1-6) starts on that level;  &score=N sets the score;  &door=open opens the door;
  *   &magic=full fills the magic meter;  &demo=won|over|transition|paused shows that screen;
- *   &ramp=1 serves the ball at the first ramp's mouth, fast enough to go up (issue 1a).
+ *   &ramp=1 serves the ball at the first ramp's mouth, fast enough to go up (issue 1a);
+ *   &multiball=1 starts a multiball right after the first launch.
  */
 import { togglePause, win } from './game-state';
 import { serveAtRamp } from './ramps';
+import { startMultiballAfterLaunch } from './multiball';
 import type { World } from './world';
 
 export type DevSetting = (world: World, value: string) => void;
@@ -36,6 +38,9 @@ export const DEV_SETTINGS: Record<string, DevSetting> = {
   },
   ramp: (world, value) => {
     if (value === '1') serveAtRamp(world);
+  },
+  multiball: (world, value) => {
+    if (value === '1') startMultiballAfterLaunch(world);
   },
 };
 
