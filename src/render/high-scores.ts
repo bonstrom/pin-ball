@@ -114,9 +114,9 @@ function drawEntry(c: CanvasRenderingContext2D, f: DrawFrame, top: number): void
       const y = dir < 0 ? L.upY : L.downY;
       c.fillStyle = active ? theme.accent : rgba(theme.text, 0.45);
       c.beginPath();
-      c.moveTo(x - 16, y + dir * 8);
-      c.lineTo(x + 16, y + dir * 8);
-      c.lineTo(x, y - dir * 10);
+      c.moveTo(x - 16, y - dir * 8);
+      c.lineTo(x + 16, y - dir * 8);
+      c.lineTo(x, y + dir * 10);
       c.closePath();
       c.fill();
     }
