@@ -2,6 +2,7 @@ import { isFull } from './charge';
 import { AIM, BULLET, FLIPPER, PHYSICS, PLUNGER, POINTS, TABLE, TOUCH } from './config';
 import type { Flipper } from './flippers';
 import { LEVELS } from './levels';
+import type { PerfRecorder } from './perf';
 import { drawSymbol, starPath, type SymbolKind } from './symbols';
 import { DOOR, type Point, type Table } from './table';
 import { BUMPER_SYMBOL, mix, rgba, themeFor, type Theme } from './theme';
@@ -15,19 +16,23 @@ const WHITE = '#ffffff';
 /** How long the door leaves take to swing open. */
 const DOOR_SWING_MS = 600;
 
-/** Calls `update` at a fixed 60 Hz and `draw` once per animation frame. */
-export function startLoop(update: () => void, draw: () => void): void {
+/** Calls `update` at a fixed 60 Hz and `draw` once per animation frame. `perf` times both. */
+export function startLoop(update: () => void, draw: () => void, perf?: PerfRecorder): void {
   let last = performance.now();
   let pending = 0;
   const frame = (now: number) => {
+    perf?.frameStart(now, performance.now());
     // Cap the backlog so returning to a hidden tab doesn't fast-forward the game.
     pending += Math.min(100, now - last);
     last = now;
     while (pending >= PHYSICS.stepMs) {
       update();
+      perf?.stepDone();
       pending -= PHYSICS.stepMs;
     }
+    perf?.updateEnd(performance.now());
     draw();
+    perf?.drawEnd(performance.now());
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

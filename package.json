@@ -8,6 +8,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
+    "perf": "node scripts/perf.mjs",
+    "perf:check": "PERF=1 vitest run src/perf-budget.test.ts",
     "predeploy": "npm test && npm run build",
     "deploy": "gh-pages -d dist"
   },
@@ -17,6 +19,7 @@
   "devDependencies": {
     "@types/matter-js": "^0.20.2",
     "gh-pages": "^6.3.0",
+    "playwright-core": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

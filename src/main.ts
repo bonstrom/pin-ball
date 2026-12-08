@@ -1,8 +1,10 @@
 import { HIGH_SCORE_KEY, TABLE } from './config';
 import { togglePause, win } from './game-state';
 import { Input } from './input';
+import { PerfRecorder, perfRequested } from './perf';
+import { startPerfOverlay } from './perf-overlay';
 import { createRenderer, startLoop } from './render';
-import { play, unlockAudio } from './sound';
+import { audioLatencyMs, play, unlockAudio } from './sound';
 import { TouchInput } from './touch';
 import { World } from './world';
 
@@ -66,6 +68,19 @@ const touch = new TouchInput(
 );
 const draw = createRenderer(canvas);
 
+// `?perf=1` (also on the live site): timing overlay, and hooks for the `npm run perf` bench.
+const perf = new PerfRecorder(perfRequested(location.search));
+if (perf.enabled) {
+  window.addEventListener('pointerdown', (e) => perf.press(e.timeStamp));
+  window.addEventListener('keydown', (e) => {
+    if (!e.repeat) perf.press(e.timeStamp);
+  });
+  startPerfOverlay(perf, canvas, audioLatencyMs);
+  (window as unknown as { __pinball: unknown }).__pinball = { world, perf };
+}
+/** Flipper controls of the previous step, to tell which flipper a `paddle` event was for. */
+let flippersBefore = { left: false, right: false };
+
 startLoop(
   () => {
     const taps = touch.takeTaps();
@@ -85,20 +100,29 @@ startLoop(
       if (world.aim.active) touchAiming = false;
       else if (world.canFire) touchAiming = shotPressed = true;
     }
-    world.step({
+    const controls = {
       left: input.isDown('ArrowLeft') || touch.isDown('left'),
       right: input.isDown('ArrowRight') || touch.isDown('right'),
       down: input.isDown('ArrowDown') || touch.isDown('plunger'),
       space: input.isDown('Space') || touchAiming,
       spacePressed: spacePressed || shotPressed,
-    });
+    };
+    world.step(controls);
     // Fired, or aiming was cancelled (level change, blur).
     if (!world.aim.active) touchAiming = false;
-    for (const event of world.takeEvents()) play(event);
+    for (const event of world.takeEvents()) {
+      play(event);
+      if (event === 'paddle') {
+        if (controls.left && !flippersBefore.left) perf.flip('left');
+        if (controls.right && !flippersBefore.right) perf.flip('right');
+      }
+    }
+    flippersBefore = { left: controls.left, right: controls.right };
     if (world.game.highScore > savedHighScore) {
       savedHighScore = world.game.highScore;
       saveHighScore(savedHighScore);
     }
   },
   () => draw(world, touch),
+  perf,
 );

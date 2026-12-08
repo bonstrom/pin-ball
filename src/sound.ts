@@ -68,6 +68,12 @@ export function unlockAudio(): void {
   if (audio.state === 'suspended') void audio.resume();
 }
 
+/** Time from `play()` to the sound leaving the speaker, in ms (for `?perf=1`); null before audio starts. */
+export function audioLatencyMs(): number | null {
+  if (!audio) return null;
+  return ((audio.baseLatency ?? 0) + (audio.outputLatency ?? 0)) * 1000;
+}
+
 export function play(event: GameEvent): void {
   if (!audio || audio.state !== 'running') return;
   const now = audio.currentTime;
