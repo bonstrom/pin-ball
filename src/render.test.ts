@@ -1,6 +1,6 @@
 /** Smoke test: the renderer draws every level and screen without throwing (on a stub canvas). */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CHARGE_THRESHOLD } from './config';
+import { CHARGE_THRESHOLD, PERF, TABLE } from './config';
 import { win } from './game-state';
 import { FINAL_LEVEL, LEVELS } from './levels';
 import type { TouchView } from './touch';
@@ -56,6 +56,25 @@ function draws(draw: Draw, world: World, frames = 3, touch?: TouchView) {
   }
   expect(calls).toBeGreaterThan(100);
 }
+
+describe('canvas size', () => {
+  it('caps the pixel ratio: devicePixelRatio 3 draws at PERF.maxPixelRatio', async () => {
+    const w = (globalThis as unknown as { window: { devicePixelRatio: number } }).window;
+    w.devicePixelRatio = 3;
+    try {
+      const { createRenderer } = await import('./render');
+      const canvas = stubCanvas();
+      createRenderer(canvas as unknown as HTMLCanvasElement);
+      // The stub window is exactly one table wide and tall, so the CSS scale is 1.
+      expect(PERF.maxPixelRatio).toBeLessThan(3);
+      expect(canvas.width).toBe(Math.round(TABLE.width * PERF.maxPixelRatio));
+      expect(canvas.height).toBe(Math.round((TABLE.height + TABLE.hudHeight) * PERF.maxPixelRatio));
+      expect(canvas.style).toEqual({ width: `${TABLE.width}px`, height: `${TABLE.height + TABLE.hudHeight}px` });
+    } finally {
+      w.devicePixelRatio = 1;
+    }
+  });
+});
 
 describe('renderer', () => {
   it.each(LEVELS.map((l, i) => [i, l.pony]))('draws level %i (%s), closed and open', async (level) => {

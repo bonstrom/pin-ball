@@ -24,6 +24,8 @@ export class TouchInput implements TouchView {
   /** Pointer id -> the zone it went down in. A finger keeps its zone until lifted. */
   private pointers = new Map<number, Zone>();
   private taps: Zone[] = [];
+  /** Zones touched since the last physics step, so a tap shorter than a frame still counts. */
+  private latched = new Set<Zone>();
 
   constructor(
     target: Window,
@@ -43,6 +45,7 @@ export class TouchInput implements TouchView {
         e.preventDefault();
         onFirstTouch();
         this.pointers.set(e.pointerId, zone);
+        this.latched.add(zone);
         this.taps.push(zone);
       },
       { passive: false },
@@ -52,15 +55,27 @@ export class TouchInput implements TouchView {
     target.addEventListener('pointercancel', lift);
     target.addEventListener('blur', () => {
       this.pointers.clear();
+      this.latched.clear();
       this.taps.length = 0;
     });
     // Long presses would otherwise open the context menu or select text.
     target.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  /** A finger is on the zone, or touched it since the last `clearLatch()` (a short tap counts for one step). */
   isDown(zone: Zone): boolean {
+    return this.latched.has(zone) || this.isHeld(zone);
+  }
+
+  /** A finger is on the zone right now; a tap that is already over does not count. */
+  isHeld(zone: Zone): boolean {
     for (const z of this.pointers.values()) if (z === zone) return true;
     return false;
+  }
+
+  /** Call after each physics step. */
+  clearLatch(): void {
+    this.latched.clear();
   }
 
   /** The zones touched since the last call, in order. */

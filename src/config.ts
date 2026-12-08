@@ -89,6 +89,14 @@ export const BALLS_PER_GAME = 3;
 export const BALL_SAVE_MS = 10000;
 export const HIGH_SCORE_KEY = 'pinball.highScore';
 
+export const PERF = {
+  /**
+   * The canvas is drawn at most at this many pixels per CSS pixel. Phones report 2.6-3.5, which
+   * is up to 9x the pixels of a ratio of 1 for every frame; text and thin lines still look sharp at 2.
+   */
+  maxPixelRatio: 2,
+} as const;
+
 /** On-screen touch controls (table coordinates; y = 0 is the top of the table, below the HUD). */
 export const TOUCH = {
   /** Paddle buttons sit outside each flipper, over the dead space under the guides. */

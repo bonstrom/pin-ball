@@ -1,5 +1,5 @@
 import { isFull } from './charge';
-import { AIM, BULLET, FLIPPER, PHYSICS, PLUNGER, POINTS, TABLE, TOUCH } from './config';
+import { AIM, BULLET, FLIPPER, PERF, PHYSICS, PLUNGER, POINTS, TABLE, TOUCH } from './config';
 import type { Flipper } from './flippers';
 import { LEVELS } from './levels';
 import type { PerfRecorder } from './perf';
@@ -95,7 +95,7 @@ export function createRenderer(canvas: HTMLCanvasElement): (world: World, touch?
 
   const resize = () => {
     scale = Math.min(window.innerWidth / TABLE.width, window.innerHeight / VIEW_HEIGHT);
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, PERF.maxPixelRatio);
     canvas.style.width = `${TABLE.width * scale}px`;
     canvas.style.height = `${VIEW_HEIGHT * scale}px`;
     canvas.width = Math.round(TABLE.width * scale * dpr);

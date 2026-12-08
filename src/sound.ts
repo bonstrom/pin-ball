@@ -64,7 +64,9 @@ let audio: AudioContext | null = null;
 
 /** Browsers only allow audio after a user gesture, so call this from a keypress. */
 export function unlockAudio(): void {
-  audio ??= new AudioContext();
+  // 'interactive' asks for the shortest output buffer: on Android the default can put the
+  // flipper click 100 ms or more after the touch.
+  audio ??= new AudioContext({ latencyHint: 'interactive' });
   if (audio.state === 'suspended') void audio.resume();
 }
 

@@ -1,4 +1,5 @@
 import { HIGH_SCORE_KEY, TABLE } from './config';
+import { readControls } from './controls';
 import { togglePause, win } from './game-state';
 import { Input } from './input';
 import { PerfRecorder, perfRequested } from './perf';
@@ -55,10 +56,15 @@ const input = new Input(window, unlockAudio, () => {
   touchAiming = false;
 });
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+/** The canvas on screen, read once after each resize rather than on every touch (it forces a layout). */
+let canvasRect: DOMRect | null = null;
+const forgetRect = () => (canvasRect = null);
+window.addEventListener('resize', forgetRect);
+window.addEventListener('orientationchange', forgetRect);
 const touch = new TouchInput(
   window,
   (clientX, clientY) => {
-    const rect = canvas.getBoundingClientRect();
+    const rect = (canvasRect ??= canvas.getBoundingClientRect());
     return {
       x: ((clientX - rect.left) / rect.width) * TABLE.width,
       y: ((clientY - rect.top) / rect.height) * (TABLE.height + TABLE.hudHeight) - TABLE.hudHeight,
@@ -80,6 +86,11 @@ if (perf.enabled) {
 }
 /** Flipper controls of the previous step, to tell which flipper a `paddle` event was for. */
 let flippersBefore = { left: false, right: false };
+/** A short tap counts for exactly one step: forget latched presses after each one (and while paused). */
+const clearLatches = () => {
+  input.clearLatch();
+  touch.clearLatch();
+};
 
 startLoop(
   () => {
@@ -93,21 +104,16 @@ startLoop(
     const enter = input.takePress('Enter') || (over && taps.includes('none'));
     const spacePressed = input.takePress('Space');
     // While paused everything but P is ignored.
-    if (world.game.status === 'paused') return;
+    if (world.game.status === 'paused') return clearLatches();
     if (enter) world.restart();
     let shotPressed = false;
     if (taps.includes('shot')) {
       if (world.aim.active) touchAiming = false;
       else if (world.canFire) touchAiming = shotPressed = true;
     }
-    const controls = {
-      left: input.isDown('ArrowLeft') || touch.isDown('left'),
-      right: input.isDown('ArrowRight') || touch.isDown('right'),
-      down: input.isDown('ArrowDown') || touch.isDown('plunger'),
-      space: input.isDown('Space') || touchAiming,
-      spacePressed: spacePressed || shotPressed,
-    };
+    const controls = readControls(input, touch, touchAiming, spacePressed || shotPressed);
     world.step(controls);
+    clearLatches();
     // Fired, or aiming was cancelled (level change, blur).
     if (!world.aim.active) touchAiming = false;
     for (const event of world.takeEvents()) {
