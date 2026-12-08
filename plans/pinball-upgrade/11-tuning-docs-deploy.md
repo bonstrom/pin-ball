@@ -26,13 +26,16 @@ Status: Not started   <!-- Not started | In progress | Complete -->
       roughly 10–15 % of the level target, a full set plus multiball roughly a third. Adjust
       `POINTS.mission`, `POINTS.missionSet` and the door `pull` values only if needed, and
       record every change.
+- [ ] Win bonus (issue 13): the amounts are fixed by the user (50,000 + 25,000 per spare ball,
+      same on every difficulty). Do not change them; record what share of a winning bot game's
+      score the bonus is on each difficulty, and tell the user if it is under 10 % on Hard.
 - [ ] Update the tests that name targets (`src/levels.test.ts`) and the README level table
       (one target column per difficulty).
 
 **Whole-game checks**
 - [ ] A full-run test: a scripted world goes through all six levels using `forceDoorOpen` and
       a ball placed at the door, with missions, multiball and each special triggered once on
-      the way, and ends in `won` with a consistent score and one high-score entry, on the tab of the
+      the way, and ends in `won` with a consistent score (the win bonus of issue 13 included) and one high-score entry, on the tab of the
       difficulty played.
 - [ ] Performance: `src/render.test.ts`-style loop drawing 600 frames of a multiball on Nova
       with the magnet active; record the average time per frame. If it is more than 1.5× the

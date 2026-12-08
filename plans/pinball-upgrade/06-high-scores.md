@@ -6,6 +6,9 @@ Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `01-founda
 A top-10 table kept in this browser. When a game ends (game over or win) with a score that
 makes the table, the player confirms three initials, pre-filled with the last ones used.
 
+Issue 13 later adds a win bonus and a count-up on the win card before the initials: decide
+whether a score qualifies from `game.score` at the moment entry starts, not earlier.
+
 Issue 12 later splits the table into one per difficulty, shown as tabs. Build a single table
 here, but keep the table logic working on one `Entry[]` passed in, so issue 12 can hold three.
 

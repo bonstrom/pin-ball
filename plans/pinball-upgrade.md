@@ -18,6 +18,7 @@ design; the work itself is split into the issue files in `plans/pinball-upgrade/
 | Pony specials | Buttercup: butterflies that flutter across the table as moving targets. Cider: hitting the tree bumpers shakes loose a falling apple worth a bonus if the ball catches it. Confetti: a balloon that grabs the ball and lifts it to the top. Crystal: a prism that lights double points for a few seconds. Gale: wind gusts that push the ball sideways, shown with streaks. Nova: a star magnet that swings the ball around it. Small changes are fine if one plays badly; record the change. |
 | Difficulty | Harder than today: targets raised so the later levels need missions to finish in reasonable time. |
 | Difficulty choice | Easy / Normal / Hard picked on a start card and on the end cards; it changes only the level targets. Easy = today's targets. One high-score table per difficulty, shown as tabs (added 2026-12-08, issue 12). |
+| Win bonus | The final star ends the game as a win and pays 50,000 plus 25,000 per spare ball (the winning ball does not count), flat and the same on every difficulty, counted up on the win card. The end-of-ball bonus is also paid when a ball leaves through a door or hits the star. This makes finishing the best score (added 2026-12-08, issue 13). |
 | High scores | Top 10 with three initials, in this browser only, pre-filled with the last initials used. |
 | Music | One gentle tune per pony, made in code, with a mute button that is remembered and silences music and sound effects. |
 | Delivery | Commit and push each issue on `main`; deploy to the live site only at the end, after the user approves it locally. |
@@ -40,6 +41,10 @@ design; the work itself is split into the issue files in `plans/pinball-upgrade/
 - Skill shot: hitting a lit lane or target straight from the plunger, before touching a flipper.
 - Mission awards, combos and the end-of-ball bonus count towards the door and are multiplied by
   the level number.
+- The end-of-ball bonus is paid when a ball drains, goes through a door or hits the final star
+  (not on a ball save), so moving on never costs points.
+- Winning pays the win bonus of issue 13. It is flat (no level multiplier) and is in the score
+  before the high-score check.
 - 3 balls, +1 per door and the 10 s ball saver stay as they are; only the targets go up. This
   holds on every difficulty: Easy, Normal and Hard differ only in their targets.
 - Targets are tuned with the autoplay bot and the numbers are recorded in issue 11.
@@ -52,7 +57,7 @@ design; the work itself is split into the issue files in `plans/pinball-upgrade/
   effects (confirmed by the user 2026-12-08).
 
 **Out of scope**
-- Nudge and tilt, level select or saved progress, difficulty changes other than targets, an online leaderboard, a raised mini-playfield,
+- A victory lap or endless play after the win, a repeatable jackpot star, nudge and tilt, level select or saved progress, difficulty changes other than targets, an online leaderboard, a raised mini-playfield,
   new ponies or levels.
 
 ## Issues and running them in parallel
@@ -72,6 +77,7 @@ Each issue is one phase with its own checkboxes, verification plan and summary.
 | 12 | `12-difficulty.md` | 2 | 01, 06 |
 | 09 | `09-missions.md` | 3 | 04, 05, 08 |
 | 10 | `10-pony-specials.md` | 3 | 03, 08 |
+| 13 | `13-win-bonus.md` | 3 | 05, 06, 12 |
 | 11 | `11-tuning-docs-deploy.md` | 4 | all |
 
 - **Wave 0 runs alone.** Today almost everything lives in two big files (`src/world.ts`,
@@ -82,7 +88,8 @@ Each issue is one phase with its own checkboxes, verification plan and summary.
 - **Wave 2:** placing ramps and toys on all six tables (08) has to be done by one head, or
   elements end up on top of each other. Issue 12 (difficulty) runs beside it: it works on
   levels, game state, cards and high scores, not on the table layouts.
-- **Wave 3 is two in parallel**, then wave 4 finishes alone.
+- **Wave 3 is three in parallel** (09, 10 and 13; issue 13 works on the win path, game state
+  and the win card, not on missions or specials), then wave 4 finishes alone.
 
 ### How to run a wave in parallel
 1. One agent per issue, each in its own git worktree on a branch `issue/NN-name` cut from
@@ -125,6 +132,7 @@ Each issue is one phase with its own checkboxes, verification plan and summary.
 | 10 | Pony specials | Not started |
 | 11 | Tuning, docs, deploy | Not started |
 | 12 | Difficulty choice | Not started |
+| 13 | Win bonus | Not started |
 
 ## Final Recap
 _(write when all issues complete: summary of the entire piece of work)_

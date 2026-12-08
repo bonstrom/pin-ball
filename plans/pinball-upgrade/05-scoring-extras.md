@@ -30,8 +30,13 @@ Status: Not started   <!-- Not started | In progress | Complete -->
 
 **End-of-ball bonus**
 - [ ] New pure module `src/bonus.ts`: per ball, count bumper hits, targets, and combo shots.
-      When the ball is lost (not when saved, not when leaving through the door) award
-      `bumpers × 10 + targets × 50 + comboShots × 100` base points.
+      When the ball is lost, goes through a door or hits the final star (not when saved) award
+      `bumpers × 10 + targets × 50 + comboShots × 100` base points, then clear the tally.
+      (Changed 2026-12-08: paying only on a drain made moving on cost points. See issue 13.)
+- [ ] Door: pay the tally with the multiplier of the level being left, before
+      `advanceLevel`, with a short "BALL BONUS +N" in the popup slot and no hold: the level
+      change is not delayed. Final star: expose the tally so issue 13 can pay it inside the
+      win bonus; until issue 13 is merged, pay it just before `win()`.
 - [ ] `src/world.ts`: after a drain, hold the next serve for up to 2 s while the bonus counts
       up (a `bonusCount` state the renderer reads); any flipper press skips it. The bonus is
       added before the game-over check so it can open the door and counts for the high score.
@@ -44,7 +49,7 @@ Status: Not started   <!-- Not started | In progress | Complete -->
 - [ ] Tests: `src/skill-shot.test.ts`, `src/combo.test.ts`, `src/bonus.test.ts` for the pure
       rules (timing windows, caps, rotation, multiplier), plus `src/world.test.ts` cases: skill
       shot awarded from a real plunger launch on Buttercup; not awarded after a flipper touch;
-      bonus paid on drain, not on ball save; bonus on the last ball is added before game over.
+      bonus paid on drain and through a door (at the old level's multiplier), not on ball save; bonus on the last ball is added before game over.
 
 ### Verification Plan
 - `npx vitest run src/skill-shot.test.ts src/combo.test.ts src/bonus.test.ts src/world.test.ts`:
