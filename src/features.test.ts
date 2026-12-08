@@ -40,8 +40,9 @@ function recorder(extra: Partial<Feature> = {}) {
 }
 
 describe('features', () => {
-  it('none are registered yet', () => {
-    expect(FEATURES).toEqual([]);
+  it('each registered feature is listed once', () => {
+    // Was "none are registered yet" until issue 1c registered the first feature.
+    expect(new Set(FEATURES).size).toBe(FEATURES.length);
   });
 
   it('builds the level, then serves the ball', () => {

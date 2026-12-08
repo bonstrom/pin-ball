@@ -58,6 +58,8 @@ const DEFINED: Partial<Record<GameEvent, Note[]>> = {
     note(G6, 1.2, 0.9, 'triangle', 0.5),
     ...arpeggio([C7, E7, C7, E7], 0.08, 0.08, 'sine', 0.4).map((n): Note => [n[0], n[1], n[2] + 1.3, n[3], n[4], n[5]]),
   ],
+  multiballStart: [...arpeggio([C5, E5, G5, C6, E6, G6], 0.065, 0.16, 'square', 0.4), note(C7, 0.39, 0.4, 'triangle', 0.8, E7)],
+  multiballEnd: [note(G6, 0, 0.3, 'sine', 0.5, E6), note(E6, 0.16, 0.3, 'sine', 0.45, C6), note(C6, 0.32, 0.5, 'sine', 0.4, G5)],
 };
 
 const SILENCE: Note[] = [];
