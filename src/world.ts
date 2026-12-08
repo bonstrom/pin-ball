@@ -64,7 +64,8 @@ export type GameEvent =
   | 'combo4'
   | 'combo5'
   | 'bonusTick'
-  | 'bonusDone';
+  | 'bonusDone'
+  | 'winBonus';
 
 /** The pause between the ball going through the door and the next table appearing. */
 export interface Transition {
@@ -158,6 +159,11 @@ export class World {
   private featureBodies: Matter.Body[] = [];
   /** Longest hold asked for with `holdServe` during the current `onBallEnd` round. */
   private serveHoldMs = 0;
+  /**
+   * Set by a feature's `onBallEnd` for the reason `star` (issue 3c): the winning ball's end-of-ball
+   * bonus, already multiplied, handed to `win()` instead of being paid. Cleared after every ball end.
+   */
+  winBallBonus = 0;
   /** A held serve happens at this time; null when no serve is waiting. */
   private serveAt: number | null = null;
 
@@ -349,6 +355,7 @@ export class World {
       return;
     }
     this.serveHoldMs = 0;
+    this.winBallBonus = 0;
     for (const f of this.features) f.onBallEnd?.(this, ball, reason);
     const hold = this.serveHoldMs;
     this.serveHoldMs = 0;
@@ -360,7 +367,9 @@ export class World {
         this.parkBall();
         this.emit('levelUp');
       } else {
-        win(this.game);
+        win(this.game, this.winBallBonus);
+        this.winBallBonus = 0;
+        this.emit('winBonus');
         this.flash('final-target', 1000);
         this.parkBall();
         this.emit('victory');

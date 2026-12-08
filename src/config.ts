@@ -164,3 +164,10 @@ export const BALL_BONUS = {
   countMs: 1200,
   ticks: 8,
 } as const;
+
+/**
+ * Win bonus (issue 3c): paid when the final star ends the game. Flat: the same on every
+ * difficulty, no level multiplier, no named multiplier. Kept out of `POINTS` so it cannot be
+ * passed to `award()`; it is read in `win()` in `src/game-state.ts` and nowhere else.
+ */
+export const WIN_BONUS = { base: 50000, perSpareBall: 25000 } as const;

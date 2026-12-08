@@ -1,7 +1,7 @@
 /** Headless physics checks of the whole simulation. */
 import Matter from 'matter-js';
 import { describe, expect, it } from 'vitest';
-import { BALL_BONUS, BALL_SAVE_MS, BULLET, CHARGE_THRESHOLD, POINTS, TABLE } from './config';
+import { BALL_BONUS, BALL_SAVE_MS, BULLET, CHARGE_THRESHOLD, POINTS, TABLE, WIN_BONUS } from './config';
 import { setDifficulty, togglePause } from './game-state';
 import { FINAL_LEVEL, LEVELS, targetFor } from './levels';
 import { ballsDrawnByCore } from './render/hooks';
@@ -744,7 +744,7 @@ describe('world', () => {
       expect(world.doorPassable).toBe(true);
     });
 
-    it('the final star pays the bonus before the win', () => {
+    it('the final star pays the ball bonus and the win bonus', () => {
       const world = new World();
       world.jumpToLevel(FINAL_LEVEL);
       world.game.status = 'playing';
@@ -756,7 +756,9 @@ describe('world', () => {
       placeBall(world, x, y + 60, 0, -12);
       run(world, 15);
       expect(world.game.status).toBe('won');
-      expect(world.game.score).toBe(score + (BALL_BONUS.bumper + BALL_BONUS.target) * LEVELS[FINAL_LEVEL]!.multiplier);
+      // Win bonus (issue 3c): the ball bonus, then 50,000 and 25,000 for each of the 2 spare balls.
+      const ballBonus = (BALL_BONUS.bumper + BALL_BONUS.target) * LEVELS[FINAL_LEVEL]!.multiplier;
+      expect(world.game.score).toBe(score + ballBonus + WIN_BONUS.base + 2 * WIN_BONUS.perSpareBall);
     });
 
     it('combos chain the combo kinds of every issue, made by a ball; bullets count for nothing', () => {

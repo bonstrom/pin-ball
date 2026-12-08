@@ -83,11 +83,13 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
     let t0 = 0;
     const s2 = { hold: 0, side: null as 'left' | 'right' | null, pull: 0 };
     let doorDrains = 0;
+    const wins: { bonus: number; score: number }[] = [];
     for (let i = 0; i < frames; i++) {
       const before = d.game.ballsLeft;
       d.step(bot(d, s2, rnd));
       if (d.game.ballsLeft < before) doorDrains++;
       d.game.ballsLeft = 3;
+      if (d.game.status === 'won' && d.game.winBonus) wins.push({ bonus: d.game.winBonus.total, score: d.game.score });
       if (d.transition || d.game.status === 'won') {
         times.push((i - t0) / FPS);
         t0 = i;
@@ -99,6 +101,7 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
     const avgDoor = times.length ? times.reduce((a, b) => a + b, 0) / times.length : Infinity;
     const run: Run = { level, ppm, target, drains, times, avgDoor, doorDrains, toys: toyCount };
     run.ramps = ramps;
+    run.wins = wins;
     console.log(`L${level + 1} ${LEVELS[level]!.pony.padEnd(16)} ` + COLUMNS.map((c) => `${c.title}=${c.value(run)}`).join(' '));
   }
 }, 900000);
@@ -116,6 +119,8 @@ interface Run {
   doorDrains: number;
   /** Ramps made with the door kept shut (issue 1a). */
   ramps?: number;
+  /** Wins in the door run (issue 3c): the win bonus and the score with it. The bot keeps 3 balls, so 2 are spare. */
+  wins?: { bonus: number; score: number }[];
   /**
    * Door-shut run: shots per kind and the frames played, both counted only while the bot is on
    * this level (since issue 2a the run never leaves it, so mins-on-level equals MINUTES).
@@ -148,4 +153,16 @@ const COLUMNS: { title: string; value: (run: Run) => string }[] = [
       ['spinnerStart', 'saucer', 'mover'].map((k) => (((r.toys.shots[k] ?? 0) * 60 * FPS) / Math.max(1, r.toys.frames)).toFixed(1)).join('/') },
   { title: 'mins-on-level', value: (r) => (r.toys.frames / 60 / FPS).toFixed(1) },
   { title: `target(${DIFFICULTY})`, value: (r) => String(r.target) },
+  {
+    title: 'win-bonus (share of the door run score, = minutes of play at ppm)',
+    value: (r) => {
+      const wins = r.wins ?? [];
+      if (wins.length === 0) return '-';
+      const bonus = wins.reduce((a, w) => a + w.bonus, 0) / wins.length;
+      const share = wins.reduce((a, w) => a + w.bonus / w.score, 0) / wins.length;
+      // The door run scores almost nothing besides the bonus, so the share is near 100%; the minutes
+      // are what the bonus is worth in play at this table's rate.
+      return `${Math.round(bonus)} (${Math.round(share * 100)}%, ${(bonus / r.ppm).toFixed(1)} min)`;
+    },
+  },
 ];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCharge } from './charge';
-import { BALLS_PER_GAME } from './config';
+import { BALLS_PER_GAME, WIN_BONUS } from './config';
 import { addScore, advanceLevel, createGameState, drain, launch, restart, togglePause, win } from './game-state';
 import { FINAL_LEVEL, LEVELS, targetFor } from './levels';
 import { award, createTargetBank, hitTarget } from './scoring';
@@ -78,9 +78,11 @@ describe('levels', () => {
     addScore(s, 50);
     win(s);
     expect(s.status).toBe('won');
-    expect(s.highScore).toBe(300);
+    // 300 played, plus the win bonus (issue 3c) with 2 spare balls.
+    const total = 300 + WIN_BONUS.base + 2 * WIN_BONUS.perSpareBall;
+    expect(s.highScore).toBe(total);
     expect(addScore(s, 100)).toEqual({ points: 0, doorOpened: false });
-    expect(s.score).toBe(300);
+    expect(s.score).toBe(total);
     togglePause(s);
     expect(s.status).toBe('won');
     drain(s);
@@ -102,7 +104,7 @@ describe('levels', () => {
       doorOpen: false,
       score: 0,
       ballsLeft: BALLS_PER_GAME,
-      highScore: 6000,
+      highScore: 6000 + WIN_BONUS.base + 2 * WIN_BONUS.perSpareBall,
     });
   });
 

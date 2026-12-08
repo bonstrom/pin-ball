@@ -157,6 +157,15 @@ function onBallEnd(world: World, _ball: Ball, reason: BallEndReason): void {
   const s = scoringExtras(world);
   closeSkillShot(s.skill);
   resetChain(s.chain);
+  if (reason === 'star') {
+    // Not paid here: `win()` adds it with the win bonus and the card shows it as the "Ball bonus"
+    // line (issue 3c). Multiplied by the level only, as the rules say ("x 6 on Nova"): no named
+    // multiplier, so a multiball's x2 does not double it. (The multiball feature ends its x2 in its
+    // own `onBallEnd`, which runs before this one, so a door's bonus is level-only too.)
+    const tally = takeTally(s.tally);
+    world.winBallBonus = bonusBase(tally) * scoreMultiplier(world.game);
+    return;
+  }
   const lastBall = world.game.ballsLeft <= 1;
   const { lines, multiplier, points } = payBallBonus(world);
   if (points === 0) return;
@@ -165,11 +174,10 @@ function onBallEnd(world: World, _ball: Ball, reason: BallEndReason): void {
     if (lastBall) return;
     world.holdServe(BALL_BONUS.holdMs);
     startBonusCount(world, 'BALL BONUS', lines, multiplier, points, true);
-  } else if (reason === 'door') {
-    // Paid at the multiplier of the level being left; the level change is not delayed.
+  } else {
+    // Door: paid at the multiplier of the level being left; the level change is not delayed.
     banner(world, 'ballBonus', `BALL BONUS +${points.toLocaleString('en-US')}`, BALL_BONUS_BANNER_MS);
   }
-  // 'star': paid just before `win()`. Issue 3c moves this amount into the win bonus instead.
 }
 
 function onBuildLevel(world: World): void {

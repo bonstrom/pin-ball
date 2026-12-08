@@ -1,4 +1,4 @@
-import { BALLS_PER_GAME } from './config';
+import { BALLS_PER_GAME, WIN_BONUS } from './config';
 import { DEFAULT_DIFFICULTY, type Difficulty } from './difficulty';
 import { FINAL_LEVEL, LEVELS, targetFor } from './levels';
 
@@ -23,6 +23,21 @@ export interface GameState {
   doorOpen: boolean;
   /** Picked before the game (issue 2b); it sets the level targets and which high-score table counts. */
   difficulty: Difficulty;
+  /** What the final star paid (issue 3c); null until a win. Already in `score`. */
+  winBonus: WinBonus | null;
+}
+
+/** The three parts of a win payout. `total` = `ball` + `base` + `spares`, and is in `GameState.score`. */
+export interface WinBonus {
+  /** The winning ball's end-of-ball bonus (already multiplied like any award). */
+  ball: number;
+  /** The flat win bonus. */
+  base: number;
+  /** Balls left besides the winning one. */
+  spareBalls: number;
+  /** Points for the spare balls. */
+  spares: number;
+  total: number;
 }
 
 /** `highScore` is the best score of `difficulty`'s table (the HUD's BEST). */
@@ -38,6 +53,7 @@ export function createGameState(highScore = 0, difficulty: Difficulty = DEFAULT_
     levelScore: 0,
     doorOpen: false,
     difficulty,
+    winBonus: null,
   };
 }
 
@@ -101,9 +117,21 @@ export function advanceLevel(state: GameState): boolean {
   return true;
 }
 
-/** The final target was hit: the game ends as a win. */
-export function win(state: GameState): void {
+/**
+ * The final target was hit: the game ends as a win and pays the win bonus, all at once, so the
+ * score is final the moment the star is hit (the card's count-up is display only).
+ * `ballBonus` is the winning ball's end-of-ball bonus, already multiplied. Spare balls are
+ * `ballsLeft - 1`: the ball that hit the star does not count. The win bonus and the spares are
+ * flat (no multiplier) and added directly, not through `addScore`, which would multiply them.
+ * A second call adds nothing.
+ */
+export function win(state: GameState, ballBonus = 0): void {
   if (isOver(state)) return;
+  const spareBalls = Math.max(0, state.ballsLeft - 1);
+  const spares = spareBalls * WIN_BONUS.perSpareBall;
+  const total = ballBonus + WIN_BONUS.base + spares;
+  state.winBonus = { ball: ballBonus, base: WIN_BONUS.base, spareBalls, spares, total };
+  state.score += total;
   state.status = 'won';
   if (state.score > state.highScore) state.highScore = state.score;
 }

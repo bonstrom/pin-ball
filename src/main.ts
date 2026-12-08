@@ -11,6 +11,7 @@ import { audioLatencyMs, play, unlockAudio } from './sound';
 import { board } from './score-board';
 import { KEYS, load, save } from './storage';
 import { TouchInput } from './touch';
+import { winCount } from './win-count';
 import { World } from './world';
 
 const world = new World(board.best);
@@ -90,7 +91,10 @@ startLoop(
       togglePause(world.game);
     }
     // The start card and the high-score tables: initials first when the score makes it; true starts a new game.
-    const enter = board.update(world.game, input, taps, performance.now());
+    // On a win the bonus counts up first (issue 3c); the board waits and the count-up takes Enter and the taps.
+    const counting = winCount.update(world.game, input, taps, performance.now());
+    for (const event of winCount.takeEvents()) play(event);
+    const enter = !counting && board.update(world.game, input, taps, performance.now());
     touch.entryZones = board.phase === 'entering';
     touch.card = board.phase === 'title' ? 'title' : board.phase === 'entering' ? 'entering' : board.phase === 'idle' ? null : 'shown';
     // Music: the tune of the level; silent on the start card and when the game ends (a win has its jingle); calm when paused.
