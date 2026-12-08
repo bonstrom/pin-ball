@@ -49,7 +49,10 @@ export type GameEvent =
   | 'launch'
   | 'doorOpen'
   | 'levelUp'
-  | 'victory';
+  | 'victory'
+  | 'spinner'
+  | 'saucer'
+  | 'mover';
 
 /** The pause between the ball going through the door and the next table appearing. */
 export interface Transition {

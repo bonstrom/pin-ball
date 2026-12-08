@@ -40,8 +40,9 @@ function recorder(extra: Partial<Feature> = {}) {
 }
 
 describe('features', () => {
-  it('none are registered yet', () => {
-    expect(FEATURES).toEqual([]);
+  it('the registered features build a world (no hit kind handled twice)', () => {
+    expect(Array.isArray(FEATURES)).toBe(true);
+    expect(() => new World()).not.toThrow();
   });
 
   it('builds the level, then serves the ball', () => {

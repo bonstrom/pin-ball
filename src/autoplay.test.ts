@@ -4,6 +4,8 @@
  *   AUTOPLAY=1 MINUTES=6 npx vitest run src/autoplay.test.ts --silent=false
  */
 import { it } from 'vitest';
+import type { Feature } from './features';
+import { FEATURES } from './features/index';
 import { LEVELS } from './levels';
 import { NO_CONTROLS, World, type Controls } from './world';
 
@@ -45,7 +47,8 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let level = 0; level < LEVELS.length; level++) {
     // (a) scoring rate and drains with the door closed.
-    const w = new World();
+    const toyCount = { shots: {} as Record<string, number>, frames: 0 };
+    const w = new World(0, [...FEATURES, toyCounter(level, toyCount)]);
     w.jumpToLevel(level);
     const s = { hold: 0, side: null as 'left' | 'right' | null, pull: 0 };
     let drains = 0;
@@ -83,7 +86,7 @@ it.skipIf(!env.AUTOPLAY)('autoplay', () => {
       }
     }
     const avgDoor = times.length ? times.reduce((a, b) => a + b, 0) / times.length : Infinity;
-    const run: Run = { level, ppm, target, drains, times, avgDoor, doorDrains };
+    const run: Run = { level, ppm, target, drains, times, avgDoor, doorDrains, toys: toyCount };
     console.log(`L${level + 1} ${LEVELS[level]!.pony.padEnd(16)} ` + COLUMNS.map((c) => `${c.title}=${c.value(run)}`).join(' '));
   }
 }, 900000);
@@ -99,6 +102,23 @@ interface Run {
   times: number[];
   avgDoor: number;
   doorDrains: number;
+  /**
+   * Door-shut run: shots per kind and the frames played, both counted only while the bot is on
+   * this level (a ball served while `doorOpen` is forced on can still leave through the door).
+   */
+  toys: { shots: Record<string, number>; frames: number };
+}
+
+/** Counts shots (issue 1b's toys) and frames while the world is on `level`. */
+function toyCounter(level: number, count: Run['toys']): Feature {
+  return {
+    onShot: (world, kind) => {
+      if (world.game.level === level) count.shots[kind] = (count.shots[kind] ?? 0) + 1;
+    },
+    onStep: (world) => {
+      if (world.game.level === level) count.frames += 1;
+    },
+  };
 }
 
 /** The report's columns, in order. A later issue adds a column as one entry. */
@@ -109,4 +129,7 @@ const COLUMNS: { title: string; value: (run: Run) => string }[] = [
   { title: 'door-entries', value: (r) => String(r.times.length) },
   { title: 'avg-secs-to-door', value: (r) => r.avgDoor.toFixed(0) },
   { title: 'drains-while-door-open/min', value: (r) => (r.doorDrains / MINUTES).toFixed(1) },
+  { title: 'toys/min(spin,saucer,mover)', value: (r) =>
+      ['spinnerStart', 'saucer', 'mover'].map((k) => (((r.toys.shots[k] ?? 0) * 60 * FPS) / Math.max(1, r.toys.frames)).toFixed(1)).join('/') },
+  { title: 'mins-on-level', value: (r) => (r.toys.frames / 60 / FPS).toFixed(1) },
 ];
