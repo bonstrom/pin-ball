@@ -170,12 +170,12 @@ satisfies it.
 | --- | --- | --- |
 | 0a | Foundation | Complete (merged) |
 | 0b | Performance and flipper response | Complete (merged; low detail mode and deploy wait for the user) |
-| 1a | Ramps and rails | Not started |
-| 1b | Table toys | Not started |
-| 1c | Multiball | Not started |
-| 1d | Scoring extras | Not started |
-| 1e | High scores | Not started |
-| 1f | Music | Not started |
+| 1a | Ramps and rails | Complete (merged) |
+| 1b | Table toys | Complete (merged) |
+| 1c | Multiball | Complete (merged) |
+| 1d | Scoring extras | Complete (merged) |
+| 1e | High scores | Complete (merged) |
+| 1f | Music | Complete (merged) |
 | 2a | Table layouts | Not started |
 | 2b | Difficulty choice | Not started |
 | 3a | Missions | Not started |
@@ -183,6 +183,25 @@ satisfies it.
 | 3c | Win bonus | Not started |
 | 4a | Light and dark mode | Not started |
 | 5a | Tuning, docs, deploy | Not started |
+
+### Notes from the wave 1 merge (2026-12-08)
+Merged in file-name order at `68745af`: 415 tests pass, build and `npm run perf:check` pass.
+`npm run perf`, run alone: 4x 57.9 fps, input delay 43.8 / 57.7 ms, 101 / 101 taps; 6x 36.7 fps,
+68.3 / 91.5 ms, 94 / 94 taps (0b's table: 57.5 fps, 45.3 / 59.0 ms; 39.1 fps, 66.4 / 87.7 ms).
+
+Open points handed on:
+- **Autoplay bot (2a fixes it):** its door-shut run forces `doorOpen = true`, so a ball served
+  later can leave through the door and the bot drifts into later levels; the per-level numbers
+  are not per level. Hold the level points at 0 instead. It also flips too early for a ball
+  coming down an inlane.
+- **Skill shot (2a):** the plunger pull that reaches a given lane is only 1 to 3 frames wide on
+  every table, and Buttercup's lane 2 (x 234) cannot be reached from the plunger at all.
+- **Popup slot (2a):** Confetti's lowest bumper (150, 430) and the first target of its right
+  bank lie inside the popup slot, under the bonus card and the multiball banner.
+- **"BALL SAVER" label (5a):** stays lit during a multiball although drains then do not use it.
+- **Sounds and music (user):** nothing added in wave 1 has been heard by a person.
+  `node scripts/render-tunes.mjs --wav <folder>` writes each tune to a file.
+- Merge interplay found: two ramps in a row are a 2-combo (the ramp test was updated).
 
 ## Final Recap
 _(write when all issues complete: summary of the entire piece of work)_
