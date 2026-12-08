@@ -17,15 +17,18 @@ design; the work itself is split into the issue files in `plans/pinball-upgrade/
 | Scoring extras | Skill shot from the plunger, combos for shots in a row, end-of-ball bonus count-up. |
 | Pony specials | Buttercup: butterflies that flutter across the table as moving targets. Cider: hitting the tree bumpers shakes loose a falling apple worth a bonus if the ball catches it. Confetti: a balloon that grabs the ball and lifts it to the top. Crystal: a prism that lights double points for a few seconds. Gale: wind gusts that push the ball sideways, shown with streaks. Nova: a star magnet that swings the ball around it. Small changes are fine if one plays badly; record the change. |
 | Difficulty | Harder than today: targets raised so the later levels need missions to finish in reasonable time. |
-| Difficulty choice | Easy / Normal / Hard picked on a start card and on the end cards; it changes only the level targets. Easy = today's targets. One high-score table per difficulty, shown as tabs (added 2026-12-08, issue 12). |
-| Win bonus | The final star ends the game as a win and pays 50,000 plus 25,000 per spare ball (the winning ball does not count), flat and the same on every difficulty, counted up on the win card. The end-of-ball bonus is also paid when a ball leaves through a door or hits the star. This makes finishing the best score (added 2026-12-08, issue 13). |
+| Difficulty choice | Easy / Normal / Hard picked on a start card and on the end cards; it changes only the level targets. Easy = today's targets. One high-score table per difficulty, shown as tabs (added 2026-12-08, issue 2b). |
+| Win bonus | The final star ends the game as a win and pays 50,000 plus 25,000 per spare ball (the winning ball does not count), flat and the same on every difficulty, counted up on the win card. The end-of-ball bonus is also paid when a ball leaves through a door or hits the star. This makes finishing the best score (added 2026-12-08, issue 3c). |
+| Light and dark mode | A dark "night" look beside today's light one: deep pony-tinted backgrounds, with walls, bumpers and ponies kept pastel. Follows the device setting until the player switches with `L` or the sun/moon icon in the top bar; the choice is remembered. Looks only (added 2026-12-08, issue 4a). |
+| Performance | A player reported a delay between touching and the paddle moving on an Android phone. Measure it, fix lost short taps and slow frames, and leave a `?perf=1` overlay and an `npm run perf` bench behind. Runs in wave 0, beside the refactoring, and is merged first (added 2026-12-08, issue 0b). |
 | High scores | Top 10 with three initials, in this browser only, pre-filled with the last initials used. |
 | Music | One gentle tune per pony, made in code, with a mute button that is remembered and silences music and sound effects. |
 | Delivery | Commit and push each issue on `main`; deploy to the live site only at the end, after the user approves it locally. |
 
 ### Confirmed assumptions
 **Table and ramps**
-- The table stays 600×900 with the same controls. The only new key is `M` (mute all sound).
+- The table stays 600×900 with the same controls. The only new keys are `M` (mute all sound) and `L`
+  (light / dark mode).
 - Every table gets at least one ramp, entered from below by a strong flipper shot; a weak shot
   rolls back down.
 - A ball on a rail ignores everything beneath it. The magic sparkle stays on the lower layer.
@@ -43,11 +46,11 @@ design; the work itself is split into the issue files in `plans/pinball-upgrade/
   the level number.
 - The end-of-ball bonus is paid when a ball drains, goes through a door or hits the final star
   (not on a ball save), so moving on never costs points.
-- Winning pays the win bonus of issue 13. It is flat (no level multiplier) and is in the score
+- Winning pays the win bonus of issue 3c. It is flat (no level multiplier) and is in the score
   before the high-score check.
 - 3 balls, +1 per door and the 10 s ball saver stay as they are; only the targets go up. This
   holds on every difficulty: Easy, Normal and Hard differ only in their targets.
-- Targets are tuned with the autoplay bot and the numbers are recorded in issue 11.
+- Targets are tuned with the autoplay bot and the numbers are recorded in issue 5a.
 
 **High scores and music**
 - The table is shown on the game-over and win cards; the HUD's "best" shows the top entry.
@@ -60,49 +63,83 @@ design; the work itself is split into the issue files in `plans/pinball-upgrade/
 - A victory lap or endless play after the win, a repeatable jackpot star, nudge and tilt, level select or saved progress, difficulty changes other than targets, an online leaderboard, a raised mini-playfield,
   new ponies or levels.
 
-## Issues and running them in parallel
+## Issues: order and what runs in parallel
 
-Each issue is one phase with its own checkboxes, verification plan and summary.
+Each issue is one file in `plans/pinball-upgrade/` with its own checkboxes, verification plan
+and summary. **The file name says when it runs: the digit is the wave, the letter tells the
+issues of a wave apart.** Issues with the same digit run at the same time. A wave starts when
+every issue of the wave before it is merged into `main`.
 
-| # | Issue file | Wave | Needs |
-| --- | --- | --- | --- |
-| 01 | `01-foundation.md` | 0 | nothing |
-| 02 | `02-ramps-and-rails.md` | 1 | 01 |
-| 03 | `03-table-toys.md` | 1 | 01 |
-| 04 | `04-multiball.md` | 1 | 01 |
-| 05 | `05-scoring-extras.md` | 1 | 01 |
-| 06 | `06-high-scores.md` | 1 | 01 |
-| 07 | `07-music.md` | 1 | 01 |
-| 08 | `08-table-layouts.md` | 2 | 02, 03 |
-| 12 | `12-difficulty.md` | 2 | 01, 06 |
-| 09 | `09-missions.md` | 3 | 04, 05, 08 |
-| 10 | `10-pony-specials.md` | 3 | 03, 08 |
-| 13 | `13-win-bonus.md` | 3 | 05, 06, 12 |
-| 11 | `11-tuning-docs-deploy.md` | 4 | all |
+```
+Wave 0   0a foundation   | 0b performance                       2 in parallel
+Wave 1   1a ramps | 1b toys | 1c multiball | 1d scoring extras
+         | 1e high scores | 1f music                            6 in parallel
+Wave 2   2a table layouts | 2b difficulty                       2 in parallel
+Wave 3   3a missions | 3b pony specials | 3c win bonus          3 in parallel
+Wave 4   4a light and dark mode                                 alone
+Wave 5   5a tuning, docs, deploy                                alone
+```
 
-- **Wave 0 runs alone.** Today almost everything lives in two big files (`src/world.ts`,
-  `src/render.ts`), so parallel work would collide. Issue 01 adds the seams (several balls,
-  feature modules, draw hooks) that let the later issues each work mostly in their own files.
-- **Wave 1 is six issues in parallel.** Issues 02 and 03 build mechanics and prove them on one
-  assigned table each (02 on Buttercup, 03 on Cider); they do not redesign the other tables.
-- **Wave 2:** placing ramps and toys on all six tables (08) has to be done by one head, or
-  elements end up on top of each other. Issue 12 (difficulty) runs beside it: it works on
-  levels, game state, cards and high scores, not on the table layouts.
-- **Wave 3 is three in parallel** (09, 10 and 13; issue 13 works on the win path, game state
-  and the win card, not on missions or specials), then wave 4 finishes alone.
+| Wave | Issue | File | What it is | Needs |
+| --- | --- | --- | --- | --- |
+| 0 | 0a | `0a-foundation.md` | Refactoring: the seams that make the parallel waves possible | nothing |
+| 0 | 0b | `0b-performance.md` | Flipper delay on phones: measure, fix, bench | nothing |
+| 1 | 1a | `1a-ramps-and-rails.md` | Ramps and raised rails, proven on Buttercup | 0a, 0b |
+| 1 | 1b | `1b-table-toys.md` | Spinners, saucers, moving targets, proven on Cider | 0a, 0b |
+| 1 | 1c | `1c-multiball.md` | Multiball | 0a, 0b |
+| 1 | 1d | `1d-scoring-extras.md` | Skill shot, combos, end-of-ball bonus | 0a, 0b |
+| 1 | 1e | `1e-high-scores.md` | Top-10 table with initials | 0a, 0b |
+| 1 | 1f | `1f-music.md` | Music and mute | 0a, 0b |
+| 2 | 2a | `2a-table-layouts.md` | Ramps and toys placed on all six tables | 1a, 1b, 1d |
+| 2 | 2b | `2b-difficulty.md` | Easy / Normal / Hard and a table per difficulty | 1e |
+| 3 | 3a | `3a-missions.md` | Three missions per pony | 1c, 1d, 2a |
+| 3 | 3b | `3b-pony-specials.md` | One special per pony | 1b, 2a |
+| 3 | 3c | `3c-win-bonus.md` | Win bonus | 1d, 1e, 2b |
+| 4 | 4a | `4a-dark-mode.md` | Light and dark mode | all of waves 1 to 3 |
+| 5 | 5a | `5a-tuning-docs-deploy.md` | Tuning, docs, deploy | everything |
+
+"Needs" is the real dependency. The simple rule (finish a wave, then start the next) always
+satisfies it.
+
+- **Wave 0, two in parallel.** Today almost everything lives in two big files (`src/world.ts`,
+  `src/render.ts`), so parallel feature work would collide. Issue 0a adds the seams (several
+  balls, feature modules, draw hooks, one path for a ball leaving play) that let the later
+  issues each work in their own files. Issue 0b fixes the flipper delay reported on the live
+  game. They overlap in only a few places, so they run side by side; **0b is merged first**,
+  so it can be deployed by itself, and 0a rebases onto it.
+- **Wave 1, six in parallel.** Issues 1a and 1b build mechanics and prove them on one assigned
+  table each (1a on Buttercup, 1b on Cider); they do not redesign the other tables.
+- **Wave 2, two in parallel.** Placing ramps and toys on all six tables (2a) has to be done by
+  one head, or elements end up on top of each other. Issue 2b (difficulty) works on levels,
+  game state, cards and high scores, not on the table layouts.
+- **Wave 3, three in parallel.** Issue 3c works on the win path, game state and the win card,
+  not on missions or specials.
+- **Wave 4, alone.** Issue 4a goes over every colour in the renderer, so it runs after all
+  other drawing work and with nothing beside it.
+- **Wave 5, alone.** Issue 5a tunes, documents and deploys.
 
 ### How to run a wave in parallel
-1. One agent per issue, each in its own git worktree on a branch `issue/NN-name` cut from
-   `main` after the previous wave is merged.
-2. Each agent works only on its issue, keeps to the files its issue names where it can, and
-   fills in its issue file (checkboxes, verification result, Phase Summary) on its branch.
-3. Merge the branches into `main` in issue-number order. After each merge run
-   `npm test && npm run build`; fix conflicts in the shared registration points (see issue 01's
-   Phase Summary) before merging the next one. Push `main` after the wave is green.
-4. Update the status table below.
+1. Before the first wave: commit the plan files, so every worktree has them.
+2. One agent per issue, each in its own git worktree on a branch named after the issue file
+   (`issue/1a-ramps-and-rails`), cut from `main` after the previous wave is merged. Run
+   `npm ci` in each new worktree (`node_modules` is not shared).
+3. Each agent works only on its issue, uses the seams listed at the top of its issue file
+   instead of opening up the shared files another way, and fills in its issue file
+   (checkboxes, verification result, Phase Summary) on its branch.
+4. Merge the branches into `main` in file-name order (in wave 0: 0b, then 0a). After each
+   merge run `npm test && npm run build`. Conflicts are expected only where issues append a
+   line to the same list (`GameEvent`, `SOUNDS`, `POINTS`, `src/features/index.ts`,
+   `src/render/index.ts`, `src/dev.ts`, the zone and shortcut lists, the bot's columns): keep
+   both lines.
+5. Performance is checked here, not in the branches: after each merge, with nothing else
+   running on the machine, run `npm run perf` and `npm run perf:check`. Timing numbers taken
+   while several agents work at once mean nothing. Record the table in the merged issue's
+   Phase Summary; raise the draw budget on purpose if the issue added drawing.
+6. Push `main` when the wave is green and update the status table below.
 
 ## For Future Agents
-- Read this file, then issue 01's Phase Summary (it documents the seams), then your issue.
+- Read this file, then the Phase Summaries of issue 0a (the seams and the `World` API for
+  features) and issue 0b (performance tools and rules), then your issue.
 - As work proceeds: mark checkboxes `- [x]` in the issue file; when an issue is done, set its
   status to `Complete` and write its **Phase Summary** (what was done, key decisions, anything
   needed to continue with zero context); run its **Verification Plan** and record the result.
@@ -115,24 +152,34 @@ Each issue is one phase with its own checkboxes, verification plan and summary.
 - House style: all art and sound are made in code (no image or audio files); game rules live in
   pure modules with unit tests; `src/world.ts` has no DOM access; dev-only URL settings are
   guarded by `import.meta.env.DEV`.
-- Do not deploy (`npm run deploy`) before issue 11 and the user's approval.
+- Colours: from issue 0a on, new drawing code takes its colours from the `Theme` it is handed,
+  not from new colour literals; a literal that must not change in dark mode gets the comment
+  `// mode-independent`. After issue 4a, check new drawing in both modes.
+- Keys: letter shortcuts (`M`, `L`, `Q`, `E`, `P`) do nothing while initials are being typed
+  (`input.textEntry`, issue 0a).
+- Performance: the bench and the draw budget are run at merge time (see "How to run a wave"),
+  not inside a parallel branch. The path from a touch to the flipper moving must not get slower.
+- Do not deploy (`npm run deploy`) before issue 5a and the user's approval. The one exception
+  is issue 0b, which may be deployed by itself if the user says yes.
 
 ## Status
-| # | Issue | Status |
+| Issue | What | Status |
 | --- | --- | --- |
-| 01 | Foundation | Not started |
-| 02 | Ramps and rails | Not started |
-| 03 | Table toys | Not started |
-| 04 | Multiball | Not started |
-| 05 | Scoring extras | Not started |
-| 06 | High scores | Not started |
-| 07 | Music | Not started |
-| 08 | Table layouts | Not started |
-| 09 | Missions | Not started |
-| 10 | Pony specials | Not started |
-| 11 | Tuning, docs, deploy | Not started |
-| 12 | Difficulty choice | Not started |
-| 13 | Win bonus | Not started |
+| 0a | Foundation | Not started |
+| 0b | Performance and flipper response | Not started |
+| 1a | Ramps and rails | Not started |
+| 1b | Table toys | Not started |
+| 1c | Multiball | Not started |
+| 1d | Scoring extras | Not started |
+| 1e | High scores | Not started |
+| 1f | Music | Not started |
+| 2a | Table layouts | Not started |
+| 2b | Difficulty choice | Not started |
+| 3a | Missions | Not started |
+| 3b | Pony specials | Not started |
+| 3c | Win bonus | Not started |
+| 4a | Light and dark mode | Not started |
+| 5a | Tuning, docs, deploy | Not started |
 
 ## Final Recap
 _(write when all issues complete: summary of the entire piece of work)_

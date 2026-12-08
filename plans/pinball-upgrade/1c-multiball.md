@@ -1,29 +1,45 @@
-# Issue 04: Multiball
+# Issue 1c: Multiball
 
-Wave 1. Needs: 01. Parallel with: 02, 03, 05, 06, 07. Blocks: 09.
-Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `01-foundation.md`.
+| | |
+| --- | --- |
+| Wave | 1 |
+| Start when | 0a and 0b are merged |
+| Runs beside | 1a, 1b, 1d, 1e, 1f |
+| Unblocks | 3a |
 
-Builds the multiball itself and a `world.startMultiball()` entry point. The real trigger
-(finishing mission 3) is wired in issue 09; here it is started by a dev setting and by tests.
+Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `0a-foundation.md`.
+
+Builds the multiball itself and a `startMultiball(world)` entry point. The real trigger
+(finishing mission 3) is wired in issue 3a; here it is started by a dev setting and by tests.
 
 Status: Not started   <!-- Not started | In progress | Complete -->
 
+**Seams to use (built by issue 0a; do not open up the shared files another way)**
+- Register with one line in `src/features/index.ts` and one in `src/render/index.ts`; new events are one line each in `GameEvent`, sounds in `SOUNDS`, points in `POINTS`, dev settings in `src/dev.ts`.
+- Balls: `world.addBall` / `world.removeBall`. Set `world.multiballActive` while a multiball runs (issues 1f and 3b read it).
+- The basic drain rule is already in 0a's `endBall`: with other live balls on the table a drained ball is removed and costs nothing, and `onBallRemoved` is called. The door and the star already remove the other balls. This issue adds what is special to multiball in `onBallRemoved` and `onBallEnd`; it does not rewrite `endBall`.
+- Double points: `world.setMultiplier('multiball', 2)` and `clearMultiplier`.
+- `startMultiball(world)` is a function exported from `src/multiball.ts`, not a new method in `src/world.ts`.
+- The banner goes in the popup slot, the "×2" badge by the score: see the slot rectangles in 0a's Phase Summary.
+- Drawing goes in hooks and uses `frame.kit` (text, glow, card, popup, burst) and colours from `frame.theme`; a colour literal that must not change in dark mode gets `// mode-independent`.
+
 - [ ] New `src/multiball.ts` (a `Feature`) with pure state `{ active, endsWhenBalls: 1 }` and
-      `world.startMultiball()`: adds balls until 3 are in play. Extra balls are auto-launched
+      `startMultiball(world)`: adds balls until 3 are in play. Extra balls are auto-launched
       from the plunger lane one after another (600 ms apart, fixed strong launch speed) so they
       enter over the dome like a normal launch. No-op if already active, during a level
       transition, or when the game is over.
-- [ ] Drain rule in `src/world.ts` / `src/game-state.ts`: while more than one ball is in play, a
-      drained ball is just removed (no `drain()` on the game state, no `ballsLeft` change, no
-      ball saver use). When one ball is left, multiball ends and the normal rules apply to it.
+- [ ] Drain rule: while more than one ball is in play, a drained ball is just removed (0a's
+      `endBall` does this: no `drain()` on the game state, no `ballsLeft` change, no ball saver
+      use). Here, in `onBallRemoved`: when one ball is left, multiball ends and the normal
+      rules apply to it.
 - [ ] Grace period: for the first 8 s of a multiball a drained ball is re-launched for free
       (`MULTIBALL.graceMs` in `src/config.ts`).
-- [ ] Double points while active through `ScoreContext.bonusMultiplier` from issue 01.
+- [ ] Double points while active through `world.setMultiplier('multiball', 2)` from issue 0a.
 - [ ] Door: the first ball through the open door starts the level transition; all other balls
       are removed and multiball ends. Final level: any flipped ball hitting the star wins.
 - [ ] Magic shot: works as today during multiball; the sparkle can push any ball; aiming still
       freezes the game. The charge meter fills from all balls.
-- [ ] Per-ball state from issue 01 is respected: the gate closes behind each ball, and the door
+- [ ] Per-ball state from issue 0a is respected: the gate closes behind each ball, and the door
       pull applies to each flipped ball.
 - [ ] Events `multiballStart`, `multiballEnd`; sounds for both in `src/sound.ts` (start: a
       rising jingle; end: a soft falling chime).

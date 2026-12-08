@@ -1,9 +1,15 @@
-# Issue 13: Win bonus, so finishing the game is the best score
+# Issue 3c: Win bonus, so finishing the game is the best score
 
-Wave 3. Needs: 05, 06, 12. Parallel with: 09, 10.
-Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `01-foundation.md`.
-Count-up card and ball bonus: Phase Summary of `05-scoring-extras.md`. End cards and initials:
-Phase Summaries of `06-high-scores.md` and `12-difficulty.md`.
+| | |
+| --- | --- |
+| Wave | 3 |
+| Start when | 1d, 1e and 2b are merged (in practice: all of wave 2) |
+| Runs beside | 3a, 3b |
+| Unblocks | 4a |
+
+Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `0a-foundation.md`.
+Count-up card and ball bonus: Phase Summary of `1d-scoring-extras.md`. End cards and initials:
+Phase Summaries of `1e-high-scores.md` and `2b-difficulty.md`.
 
 **The problem.** Before this issue the final star on Nova ends the game and pays nothing
 (`win()` in `src/game-state.ts`). Every ball the player still holds is points not yet scored,
@@ -13,9 +19,15 @@ makes spare balls worth more cashed in than played on.
 
 Status: Not started   <!-- Not started | In progress | Complete -->
 
+**Seams to use (built by issue 0a; do not open up the shared files another way)**
+- The star path is `endBall(ball, 'star')` in `src/world.ts` (0a): features' `onBallEnd` runs, the other balls are removed, then `win()` is called. This issue changes what is passed to `win()` there; it is the one issue of this wave that edits that method.
+- Issue 1d pays the ball bonus in its `onBallEnd`. For the reason `star`, change it to hand the amount to `win()` instead of paying it, so it shows as the "Ball bonus" line and is not paid twice.
+- Register drawing with one line in `src/render/index.ts` (`cards` hook); the bot column in `src/autoplay.test.ts` is one entry.
+- Drawing goes in hooks and uses `frame.kit` (text, glow, card, popup, burst) and colours from `frame.theme`; a colour literal that must not change in dark mode gets `// mode-independent`.
+
 **Rules (confirmed with the user 2026-12-08)**
 - Hitting the final star still ends the game as a win. It now pays, in this order:
-  1. the winning ball's end-of-ball bonus from issue 05 (× 6, Nova's multiplier);
+  1. the winning ball's end-of-ball bonus from issue 1d (× 6, Nova's multiplier);
   2. a win bonus of 50,000;
   3. 25,000 for every spare ball.
 - Spare balls = `ballsLeft - 1`: the ball that hit the star does not count. Extra balls on the
@@ -24,7 +36,7 @@ Status: Not started   <!-- Not started | In progress | Complete -->
   Easy, Normal and Hard.
 - The whole bonus is in the score before the high-score check, so it counts for the table.
 - The win card counts the three lines up into the total over about 2 s; any press skips it.
-  Initials entry (issue 06) and the difficulty picker (issue 12) come after the count-up.
+  Initials entry (issue 1e) and the difficulty picker (issue 2b) come after the count-up.
 - The star's pull on the ball stays as it is.
 - Not chosen: a victory lap after the win, a repeatable jackpot star, bonus sizes that scale
   with difficulty. Do not build these.
@@ -39,19 +51,19 @@ Status: Not started   <!-- Not started | In progress | Complete -->
       `highScore` if beaten, then sets status `won`. The points are added directly, not through
       `addScore` (which would multiply them and returns 0 once the game is over). `ballBonus`
       arrives already multiplied.
-- [ ] `src/world.ts`: on the `final-target` hit, take the current ball's tally from issue 05's
+- [ ] `src/world.ts`: on the `final-target` hit, take the current ball's tally from issue 1d's
       `src/bonus.ts`, multiply it by the level multiplier, clear the tally, and pass it to
       `win()`. Emit a `winBonus` event. In a multiball the other balls are removed as on a door.
-- [ ] Check the door path from issue 05 (the ball bonus is paid when a ball goes through a
+- [ ] Check the door path from issue 1d (the ball bonus is paid when a ball goes through a
       door): the tally is paid with the multiplier of the level being left and cleared before
-      `advanceLevel`. If issue 05 did not build this, build it here and record it.
+      `advanceLevel`. If issue 1d did not build this, build it here and record it.
 - [ ] `src/render/win-bonus.ts` (cards hook): on the win card, three lines ("Ball bonus",
       "Win bonus", "Spare balls × N") tick up one after the other into a running total, using
-      the count-up look and the `bonusTick` / `bonusDone` sounds from issue 05. The line
+      the count-up look and the `bonusTick` / `bonusDone` sounds from issue 1d. The line
       "Spare balls × 0" is shown with 0, so the player learns that spares pay. `game.score`
       already holds the final total; the count-up is display only, so a skip or a reload
       cannot lose points.
-- [ ] `src/main.ts`: on a win, run the count-up first; a press after issue 06's 600 ms input
+- [ ] `src/main.ts`: on a win, run the count-up first; a press after issue 1e's 600 ms input
       guard skips to the end. Only then start initials entry (if the score qualifies) or show
       the picker. The qualify check uses the score with the bonus.
 - [ ] HUD and cards: the win card's total and the HUD "best" show the score with the bonus.

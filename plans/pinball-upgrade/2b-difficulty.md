@@ -1,8 +1,14 @@
-# Issue 12: Pick a difficulty when starting a game
+# Issue 2b: Pick a difficulty when starting a game
 
-Wave 2. Needs: 01, 06. Parallel with: 08.
-Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `01-foundation.md`.
-High-score storage and cards: Phase Summary of `06-high-scores.md`.
+| | |
+| --- | --- |
+| Wave | 2 |
+| Start when | 1e is merged (in practice: all of wave 1) |
+| Runs beside | 2a |
+| Unblocks | 3c |
+
+Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `0a-foundation.md`.
+High-score storage and cards: Phase Summary of `1e-high-scores.md`.
 
 The player picks Easy, Normal or Hard before a game starts. The difficulty changes only the
 level targets (the points needed to open each door, and to summon the final target). Balls,
@@ -10,10 +16,16 @@ ball saver, door pull, physics and point values are the same on every difficulty
 
 Status: Not started   <!-- Not started | In progress | Complete -->
 
+**Seams to use (built by issue 0a; do not open up the shared files another way)**
+- Register drawing with one line in `src/render/index.ts` (`cards` and `hud` hooks). The E/N/H tag goes in the slot 0a reserved for it.
+- `src/storage.ts`: add `pinball.difficulty`. Touch zones and shortcut keys (`1` `2` `3`, `Q` `E`, Tab) are entries in the lists in `src/touch.ts` and `src/input.ts`; shortcut letters do nothing while initials are typed.
+- Issue 2a runs beside this one and also adds a column to the bot's report in `src/autoplay.test.ts`.
+- Drawing goes in hooks and uses `frame.kit` (text, glow, card, popup, burst) and colours from `frame.theme`; a colour literal that must not change in dark mode gets `// mode-independent`.
+
 **Rules (confirmed with the user 2026-12-08)**
 - Easy = today's targets (commit `e5d8377`: 5000, 12000, 21000, 32000, 45000, 60000).
-- Normal = the harder targets that issue 11 tunes. Hard = harder still; issue 11 tunes it too.
-- Until issue 11 runs, Normal uses today's targets and Hard uses 1.3× today's, rounded to 1000.
+- Normal = the harder targets that issue 5a tunes. Hard = harder still; issue 5a tunes it too.
+- Until issue 5a runs, Normal uses today's targets and Hard uses 1.3× today's, rounded to 1000.
 - A separate top-10 high-score table per difficulty, shown as three tabs (Easy / Normal /
   Hard) on the game-over and win cards. The cards open on the tab of the difficulty just
   played; a score only has to qualify for that difficulty's table.
@@ -31,25 +43,25 @@ Status: Not started   <!-- Not started | In progress | Complete -->
 - [ ] `src/game-state.ts`: `GameState.difficulty`; `createGameState(difficulty)` and
       `restart` keep it unless a new one is passed. The door and final target use
       `targetFor(level, state.difficulty)`.
-- [ ] `src/storage.ts` (from issue 06): `loadDifficulty` / `saveDifficulty` under key
+- [ ] `src/storage.ts` (from issue 1e): `loadDifficulty` / `saveDifficulty` under key
       `pinball.difficulty`, tolerant of missing or bad values.
 - [ ] Start card: the page now opens on a start card (a new `title` status, or a flag on
-      `ready`, whichever fits issue 01's seams better) with the pony title, the three choices
+      `ready`, whichever fits issue 0a's seams better) with the pony title, the three choices
       and "Press Enter" / "Tap to start". The game-over and win cards show the same picker
-      after the initials are saved (issue 06), so a new game can start on another difficulty.
+      after the initials are saved (issue 1e), so a new game can start on another difficulty.
 - [ ] Keyboard on the start card and game-over/win cards: ←/→ (and `1`/`2`/`3`) change the
-      choice, Enter starts. Flippers must not change the choice by accident: keep issue 06's
+      choice, Enter starts. Flippers must not change the choice by accident: keep issue 1e's
       600 ms input guard, and on the start card ←/→ only change the choice, they do not flip.
 - [ ] `src/touch.ts`: three tap zones (Easy / Normal / Hard buttons) on the start and end
       cards, reported as taps like `pause` / `shot`; a tap on the chosen button, or on the card
       outside the buttons, starts the game.
 - [ ] `src/render/difficulty.ts` (cards hook): draw the picker as three rounded buttons, the
       chosen one in the level palette's accent (same look as the high-score tabs). HUD: a small E/N/H tag next to the level name
-      in the top bar, in a free spot of issue 01's slots (not the mute icon slot).
-- [ ] High scores (issue 06's module): one table per difficulty, stored as
+      in the top bar, in the difficulty slot issue 0a reserved.
+- [ ] High scores (issue 1e's module): one table per difficulty, stored as
       `{ easy: Entry[], normal: Entry[], hard: Entry[] }` under `pinball.highScores`.
       `qualifies` and `insert` work on the table of the game's difficulty. `parse` accepts the
-      old single-array format from issue 06 and moves it to `normal` (the migrated `---`
+      old single-array format from issue 1e and moves it to `normal` (the migrated `---`
       entry included). HUD "best" shows the top score of the current difficulty.
 - [ ] High-score tabs on the game-over and win cards: three tabs (Easy / Normal / Hard) above
       the table, the active one in the level palette's accent, opening on the difficulty just

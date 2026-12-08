@@ -1,12 +1,25 @@
-# Issue 07: Background music
+# Issue 1f: Background music
 
-Wave 1. Needs: 01. Parallel with: 02, 03, 04, 05, 06.
-Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `01-foundation.md`.
+| | |
+| --- | --- |
+| Wave | 1 |
+| Start when | 0a and 0b are merged |
+| Runs beside | 1a, 1b, 1c, 1d, 1e |
+| Unblocks | 4a (which copies the mute icon and its tap zone) |
+
+Design and rules: `plans/pinball-upgrade.md`. Seams: Phase Summary of `0a-foundation.md`.
 
 One gentle looping tune per pony, made in code with the Web Audio API (no audio files), and a
 mute control that is remembered. Mute silences everything: music and sound effects.
 
 Status: Not started   <!-- Not started | In progress | Complete -->
+
+**Seams to use (built by issue 0a; do not open up the shared files another way)**
+- Register drawing with one line in `src/render/index.ts` (`hud` hook). The mute icon goes in the slot 0a reserved for it.
+- `src/storage.ts` already exists: save `pinball.muted` through it.
+- `M` is one entry in the shortcut list in `src/input.ts`, so it does nothing while initials are being typed. The `mute` tap zone is one entry in the zone list in `src/touch.ts`, placed before the pause zone.
+- `world.multiballActive` already exists and is simply false until issue 1c is merged.
+- Drawing goes in hooks and uses `frame.kit` (text, glow, card, popup, burst) and colours from `frame.theme`; a colour literal that must not change in dark mode gets `// mode-independent`.
 
 - [ ] New `src/music.ts`: a tune is data: `{ bpm, bars, melody: [step, hz, length][], bass:
       [...], instrument }`. Write six short loops (8–16 bars) in the same soft style, one per
@@ -23,14 +36,13 @@ Status: Not started   <!-- Not started | In progress | Complete -->
 - [ ] `src/main.ts`: start the track after the first user gesture (same unlock as today),
       switch on level change, pause with the game, and stop when the tab is hidden
       (`visibilitychange`), so it never plays in the background.
-- [ ] Tempo: `setTempoScale(1.15)` while `world` reports a multiball (read a flag that is
-      simply false until issue 04 is merged; do not depend on its code).
+- [ ] Tempo: `setTempoScale(1.15)` while `world` reports a multiball (read `world.multiballActive`
+      from issue 0a; do not depend on issue 1c's code).
 - [ ] Mute: key `M` toggles; on touch, tapping the mute icon in the top bar's reserved slot
       toggles (add a `mute` tap zone in `src/touch.ts`, taking precedence over the pause zone
       there). Mute silences music **and** sound effects: route both through one master gain
       node in `src/sound.ts` and set it to 0 when muted (`play` may also return early). Saved
-      under `pinball.muted` through `src/storage.ts` if issue 06 has created it, otherwise a
-      local try/catch helper (the merger unifies them).
+      under `pinball.muted` through `src/storage.ts`.
 - [ ] `src/render/music.ts` (hud hook): a small note icon, crossed out when muted.
 - [ ] README controls table: add `M` (mute all sound).
 - [ ] Tests in new `src/music.test.ts` with a stub `AudioContext`: every tune's notes fit
