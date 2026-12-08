@@ -28,6 +28,12 @@ const note = (hz: number, at: number, dur: number, type: OscillatorType = 'sine'
 const arpeggio = (notes: number[], step: number, dur: number, type: OscillatorType = 'triangle', volume = 1) =>
   notes.map((hz, i) => note(hz, i * step, dur, type, volume));
 
+/** A combo chime: two quick notes a fifth apart, a whole tone higher for every combo step. */
+function comboNotes(step: number): Note[] {
+  const base = C6 * 2 ** ((2 * (step - 2)) / 12);
+  return [note(base, 0, 0.08, 'triangle', 0.9), note(base * 1.5, 0.06, 0.14, 'sine', 0.8)];
+}
+
 /**
  * Cute chimes and jingles, built from short notes. A `Partial` record: an event without an entry
  * here is silent (see `SOUNDS`), so a new `GameEvent` never breaks the build of another branch.
@@ -65,6 +71,13 @@ const DEFINED: Partial<Record<GameEvent, Note[]>> = {
   mover: [note(E6, 0, 0.12, 'sine', 0.8), note(G6, 0.06, 0.12, 'sine', 0.7), note(C7, 0.12, 0.2, 'sine', 0.6)],
   multiballStart: [...arpeggio([C5, E5, G5, C6, E6, G6], 0.065, 0.16, 'square', 0.4), note(C7, 0.39, 0.4, 'triangle', 0.8, E7)],
   multiballEnd: [note(G6, 0, 0.3, 'sine', 0.5, E6), note(E6, 0.16, 0.3, 'sine', 0.45, C6), note(C6, 0.32, 0.5, 'sine', 0.4, G5)],
+  skillShot: [...arpeggio([G5, C6, E6, G6, C7], 0.05, 0.12, 'triangle', 0.9), note(E7, 0.25, 0.3, 'sine', 0.6)],
+  combo2: comboNotes(2),
+  combo3: comboNotes(3),
+  combo4: comboNotes(4),
+  combo5: comboNotes(5),
+  bonusTick: [note(E6, 0, 0.04, 'square', 0.35)],
+  bonusDone: [note(C6, 0, 0.12, 'triangle', 0.8), note(G6, 0.08, 0.2, 'triangle', 0.7), note(C7, 0.16, 0.3, 'sine', 0.6)],
 };
 
 const SILENCE: Note[] = [];

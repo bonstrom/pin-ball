@@ -8,11 +8,13 @@ import { collectHooks, type Drawing, type DrawHooks } from './hooks';
 import { rampsDrawing } from './ramps';
 import { toysDrawing } from './toys';
 import { multiballDrawing } from './multiball';
+import { scoringExtrasDrawing } from './scoring-extras';
 
 const DRAWINGS: Drawing[] = [
   rampsDrawing,
   toysDrawing,
   multiballDrawing,
+  scoringExtrasDrawing,
 ];
 
 /** The hook arrays the renderer runs: `backdrop`, `underBall`, `overBall`, `hud`, `cards`. */

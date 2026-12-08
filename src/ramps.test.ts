@@ -276,7 +276,8 @@ describe("Buttercup's ramp", () => {
     expect(first.layer).toBe('lower');
     expect(second.layer).toBe('lower');
     expect(events.filter((e) => e === 'rampEnter')).toHaveLength(2);
-    expect(world.game.score).toBe(2 * POINTS.ramp);
+    // Two ramps in a row are also a 2-combo (issue 1d).
+    expect(world.game.score).toBe(2 * POINTS.ramp + 2 * POINTS.combo);
   });
 
   it('a ball on the rail keeps riding while another ball drains', () => {

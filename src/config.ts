@@ -65,6 +65,9 @@ export const POINTS = {
   spinner: 20,
   saucer: 300,
   mover: 400,
+  skillShot: 1500,
+  /** Per combo step: a 3-combo pays 3 × this (issue 1d). */
+  combo: 250,
 } as const;
 
 export const CHARGE_THRESHOLD = 1000;
@@ -132,4 +135,32 @@ export const MULTIBALL = {
   graceMs: 8000,
   /** Score multiplier while a multiball runs (`world.setMultiplier('multiball', …)`). */
   multiplier: 2,
+} as const;
+
+/** Skill shot (issue 1d): the lit lane must be hit this soon after the launch, before any flipper touch. */
+export const SKILL_SHOT = {
+  windowMs: 6000,
+} as const;
+
+/**
+ * Combos (issue 1d): shots of these kinds within `windowMs` of each other chain up to `maxStep`.
+ * Kinds from other issues (ramps, spinners, saucers, movers) are listed by name; a kind nothing
+ * reports never fires.
+ */
+export const COMBO = {
+  kinds: ['bank', 'ramp', 'saucer', 'spinnerStart', 'mover'] as readonly string[],
+  windowMs: 4000,
+  maxStep: 5,
+} as const;
+
+/** End-of-ball bonus (issue 1d): base points per counted shot, and how long a drain holds the next serve. */
+export const BALL_BONUS = {
+  bumper: 10,
+  target: 50,
+  combo: 100,
+  /** The count-up after a drain holds the next serve this long (a flipper press skips it). */
+  holdMs: 2000,
+  /** The total counts up over this long, in `ticks` steps; the card then waits for the serve. */
+  countMs: 1200,
+  ticks: 8,
 } as const;

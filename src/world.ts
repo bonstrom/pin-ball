@@ -56,7 +56,14 @@ export type GameEvent =
   | 'saucer'
   | 'mover'
   | 'multiballStart'
-  | 'multiballEnd';
+  | 'multiballEnd'
+  | 'skillShot'
+  | 'combo2'
+  | 'combo3'
+  | 'combo4'
+  | 'combo5'
+  | 'bonusTick'
+  | 'bonusDone';
 
 /** The pause between the ball going through the door and the next table appearing. */
 export interface Transition {
