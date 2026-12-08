@@ -5,8 +5,11 @@
  *   const DRAWINGS: Drawing[] = [toysDrawing];
  */
 import { collectHooks, type Drawing, type DrawHooks } from './hooks';
+import { toysDrawing } from './toys';
 
-const DRAWINGS: Drawing[] = [];
+const DRAWINGS: Drawing[] = [
+  toysDrawing,
+];
 
 /** The hook arrays the renderer runs: `backdrop`, `underBall`, `overBall`, `hud`, `cards`. */
 export const DRAW_HOOKS: DrawHooks = collectHooks(DRAWINGS);
